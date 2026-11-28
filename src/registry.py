@@ -675,3 +675,11 @@ def availability(id):
         except (ValueError,IndexError):builtin=False
         if not builtin and find_spec("hdbscan") is None:return "missing_dependency"
     return "module_requirements_present"
+
+from . import measure_geometry as mg
+replace_planned("dist.csi","distance",("probability",)*2,"scalar",mg.csi,note="Fixed aligned characteristic bins; Jeffreys/PSI convention")
+replace_planned("dist.geodesic","distance",("shared_cloud","point_index","point_index"),"scalar",mg.geodesic,note="Standalone shortest-path point distance on common kNN geometry")
+replace_planned("dist.diffusion_distance","distance",("shared_cloud","point_index","point_index"),"scalar",mg.diffusion_distance,note="Standalone point diffusion metric on common Markov geometry")
+replace_planned("dist.cross_spectral_distance","distance",("empirical_set",)*2,"scalar",mg.cross_spectral_distance,note="Two ordered channels per window, complex CSD comparison")
+replace_planned("dist.wasserstein_barycenter","representation",("empirical_sets",),"discrete_measure",mg.wasserstein_barycenter,note="Standalone fixed-support W2 linear program")
+replace_planned("dist.wasserstein_fisher_rao","distance",("empirical_set",)*2,"scalar",mg.wfr_static,note="Static entropy-transport HK convention with unit KL penalties and length scale")

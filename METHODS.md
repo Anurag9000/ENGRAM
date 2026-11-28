@@ -304,3 +304,7 @@ Added bounded offline partially collapsed Gibbs inference for a DP mixture of Ga
 ## Registry scope and live audit
 
 `coverage` now includes the exact sorted planned identifiers, mode counts and known missing optional-module requirements. `list` rows expose callable presence, optional modules and a module-presence status. This does not certify ABI compatibility, pretrained weights, device availability, complete runner integration or scientific correctness. Reconciled exact offline aliases for HDBSCAN, fixed-index-window HDP Gibbs, anchored Bayesian split/merge and aligned-vector consensus. Broad planned methods are not cleared merely because a related approximation or vector-domain variant exists.
+
+## Common-geometry distances and fixed-support measures
+
+Added fixed-bin CSI (Jeffreys/PSI convention), common-cloud kNN geodesic and Markov diffusion point distances, ordered two-channel complex cross-spectrum distance, fixed-support W2 barycenter linear programming and finite static entropy-transport Hellinger–Kantorovich/WFR convention. Barycenters return a discrete measure, not a scalar distance; shared-cloud point distances require explicit indices and are not arbitrary independent-view distances. WFR uses numerical constrained dual optimization, unit KL penalties, scale-dependent angular cutoff, finite caps and a feasibility check; it is not a certified primal-dual solver. Cross-spectrum depends on declared channel order and sampling frequency.
