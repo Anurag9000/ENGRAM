@@ -408,10 +408,17 @@ for name,fn in HIERARCHY.items():
     register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Bounded transductive comparator; see assumptions in METHODS.md")
 
 from . import metric_extensions as mx
-for name,kinds in (("bounded_lipschitz",("empirical_set",)*2),("max_sliced_wasserstein",("empirical_set",)*2),
-                   ("levy",("scalar_sample",)*2),("graph_heat",("matrix",)*2),("graphlet_distance",("matrix",)*2),
-                   ("acf_distance",("sequence",)*2),("transition_distance",("sequence",)*2),("functional_lp",("sequence",)*2)):
+for name,kinds in (("bounded_lipschitz",("empirical_set",)*2),("graphlet_distance",("matrix",)*2)):
     replace_planned("dist."+name,"distance",kinds,"scalar",getattr(mx,name),note="Explicit finite estimator; see METHODS.md")
+# Preserve previous estimators and input contracts. Alternative estimators
+# must have distinct IDs, even where they estimate the same mathematical object.
+for id,name,kinds in (("max_sliced_wasserstein_random","max_sliced_wasserstein",("empirical_set",)*2),
+                      ("levy_bisection","levy",("scalar_sample",)*2),
+                      ("graph_heat_aligned","graph_heat",("matrix",)*2),
+                      ("acf_profile_distance","acf_distance",("sequence",)*2),
+                      ("categorical_transition_distance","transition_distance",("sequence",)*2),
+                      ("functional_lp_interpolated","functional_lp",("sequence",)*2)):
+    register("dist."+id,"distance",kinds,"scalar",getattr(mx,name),note="Alternative finite estimator; see METHODS.md")
 replace_planned("dist.graphlet_kernel","kernel",("matrix",)*2,"scalar",mx.graphlet_kernel,note="Three-node induced graphlet count kernel, not a distance")
 replace_planned("stat.graph_motifs","statistic",("matrix",),"vector",mx.graphlet_signature,note="Induced three-node graphlet counts")
 register("stat.acf_signature","statistic",("scalar_sample",),"vector",mx.acf_signature)

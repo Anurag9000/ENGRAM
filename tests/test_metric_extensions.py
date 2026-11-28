@@ -25,3 +25,9 @@ class Metrics(unittest.TestCase):
         self.assertAlmostEqual(m.functional_lp([0,1],[0,.5,1]),0)
         v=[{"id":"acf","expression":{"op":"stat.acf_signature","input":{"op":"scalar_sample","input":{"source":"embedding"}},"params":{"lags":2}},"distance":"dist.l2"}]
         self.assertEqual(ViewExtractor(None,v).extract(a)[0].shape,(2,))
+
+    def test_registry_backward_compatibility(self):
+        from src.registry import resolve
+        self.assertEqual(resolve("dist.transition_distance").inputs,("matrix","matrix"))
+        self.assertEqual(resolve("dist.categorical_transition_distance").inputs,("sequence","sequence"))
+        self.assertIs(resolve("dist.levy_bisection").function,m.levy)
