@@ -1,0 +1,115 @@
+{
+  "name": "bayesian_predictive_fusion",
+  "seed": 42,
+  "device": "cpu",
+  "data": {
+    "dataset": "synthetic",
+    "n": 600,
+    "d": 8,
+    "classes": 5,
+    "partition_seed": 11,
+    "stream_n": 400,
+    "development_n": 100,
+    "calibration_n": 100
+  },
+  "stream": {
+    "kind": "recurrence",
+    "checkpoint_every": 100
+  },
+  "model": {
+    "id": "identity"
+  },
+  "transforms": [],
+  "views": [
+    {
+      "id": "first",
+      "expression": {
+        "op": "transform.norm",
+        "input": {
+          "source": "embedding"
+        }
+      },
+      "distance": "dist.l2",
+      "weight": 1,
+      "scale": 1
+    },
+    {
+      "id": "second",
+      "expression": {
+        "op": "summary",
+        "input": {
+          "source": "embedding"
+        },
+        "params": {
+          "stats": [
+            "mean"
+          ]
+        }
+      },
+      "distance": "dist.l2",
+      "weight": 1,
+      "scale": 1
+    }
+  ],
+  "cluster": {
+    "mode": "bayesian_multiview_dp",
+    "alpha": 2,
+    "priors": [
+      {
+        "b0": 0.1
+      },
+      {
+        "b0": 0.1
+      }
+    ],
+    "likelihood_models": [
+      {
+        "weight": 1,
+        "priors": [
+          {
+            "b0": 0.1
+          },
+          {
+            "b0": 0.1
+          }
+        ]
+      },
+      {
+        "weight": 1,
+        "priors": [
+          {
+            "b0": 0.1
+          },
+          {
+            "b0": 0.1
+          }
+        ],
+        "correlation": [
+          [
+            1,
+            0.5
+          ],
+          [
+            0.5,
+            1
+          ]
+        ]
+      },
+      {
+        "weight": 1,
+        "priors": [
+          {
+            "b0": 1
+          },
+          {
+            "b0": 1
+          }
+        ]
+      }
+    ]
+  },
+  "eval": {
+    "soft": true
+  },
+  "output": "runs"
+}
