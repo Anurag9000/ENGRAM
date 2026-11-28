@@ -99,3 +99,10 @@ Local `resnet_ssl` or `vit_ssl` model configurations require `checkpoint`, `sha2
     python run.py offline --config configs/smoke.json --algorithm dec --params '{"k":5,"pretrain_epochs":2,"epochs":2}'
 
 DEC/IDEC are transductive, not continual learning methods.
+
+## Temporal and multi-view Bayesian experiments
+
+    python run.py train --config configs/sticky_franchise.json
+    python run.py train --config configs/bayesian_views.json
+
+The temporal branch is a single-path approximation, not a full HDP-HMM inference implementation. Shared Bayesian views require vector observations and a declared independent likelihood model.

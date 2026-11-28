@@ -11,7 +11,9 @@ from .bayesian_full import FullDP
 from .stream_density import DensityStream
 from .competitive import Competitive
 from .variational import VariationalDP
-from .views import ViewExtractor,validate_views
+from .temporal_bayes import FranchiseHMM
+from .bayesian_views import BayesianViews
+from .views import ViewExtractor,validate_views,output_kind
 from .registry import resolve
 from .utils import atomic_json,fingerprint,array_hash,seed_all,environment
 from .calibration import fit_mapping,predict_labels
@@ -57,7 +59,12 @@ def validate(cfg):
         m=resolve(step["id"],"transform")
         if m.inputs!=("vector",) or m.output!="vector": raise ValueError("Runner currently supports vector chains")
         inspect.signature(m.function).bind(np.ones(2),**step.get("params",{}))
-    if cfg["cluster"]["mode"]=="view_medoid":
+    if cfg["cluster"]["mode"]=="bayesian_multiview_dp":
+        if cfg["transforms"]:raise ValueError("Use view expressions")
+        validate_views(cfg["views"],cfg["model"]["id"])
+        if any(output_kind(v["expression"],cfg["model"]["id"])!="vector" for v in cfg["views"]):raise ValueError("Gaussian views require vectors")
+        BayesianViews(cfg["views"],**cfg["cluster"])
+    elif cfg["cluster"]["mode"]=="view_medoid":
         if cfg["transforms"]: raise ValueError("Use view expressions instead of vector transforms")
         validate_views(cfg["views"],cfg["model"]["id"])
         ViewEngram(cfg["views"],**cfg["cluster"])
@@ -68,10 +75,13 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in DensityStream.MODES: DensityStream(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in Competitive.MODES: Competitive(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in VariationalDP.MODES: VariationalDP(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in FranchiseHMM.MODES: FranchiseHMM(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
 def make_learner(cfg):
+    if cfg["cluster"]["mode"]=="bayesian_multiview_dp":return BayesianViews(cfg["views"],**cfg["cluster"])
+    if cfg["cluster"]["mode"] in FranchiseHMM.MODES:return FranchiseHMM(**cfg["cluster"])
     if cfg["cluster"]["mode"]=="view_medoid": return ViewEngram(cfg["views"],**cfg["cluster"])
     if cfg["cluster"]["mode"] in OnlineControl.MODES: return OnlineControl(**cfg["cluster"])
     if cfg["cluster"]["mode"] in FullDP.MODES: return FullDP(**cfg["cluster"])
@@ -82,6 +92,8 @@ def make_learner(cfg):
 
 def restore_learner(state):
     mode=state["params"]["mode"]
+    if mode=="bayesian_multiview_dp":return BayesianViews.restore(state)
+    if mode in FranchiseHMM.MODES:return FranchiseHMM.restore(state)
     if mode=="view_medoid": return ViewEngram.restore(state)
     if mode in OnlineControl.MODES: return OnlineControl.restore(state)
     if mode in FullDP.MODES: return FullDP.restore(state)

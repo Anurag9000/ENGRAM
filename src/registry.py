@@ -320,3 +320,9 @@ for name in ("cnn_channel_gram","cnn_spatial_gram"):
 for name in ("dec","idec"):
     METHODS.pop("cluster."+name,None)
     register("offline."+name,"cluster",("empirical_set",),"partition",mode="offline",note="Offline autoencoder pretraining and global target refinement")
+
+from .temporal_bayes import FranchiseHMM
+from .bayesian_views import BayesianViews
+for name in FranchiseHMM.MODES:
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="Single trajectory franchise approximation; no backward latent resampling")
+register("cluster.bayesian_multiview_dp","cluster",("multiview_vectors",),"assignment",mode="online",note="Shared allocation, independent conjugate likelihoods")
