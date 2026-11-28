@@ -142,3 +142,7 @@ Added bounded known-variance Gaussian GLR, Gaussian-mean mixture likelihood-rati
 ## Streaming sketches and tensor signatures
 
 Added mergeable Count-Min frequency estimates and checkpointable randomized fixed-capacity level compaction for quantiles. The latter is not the optimized KLL algorithm, and no unverified error guarantee is asserted. Tensor support adds explicit reshape (no implicit axis flattening), HOSVD/Tucker cores, TT-SVD reconstruction, fixed-rank spectral/residual signatures and optional TensorLy CP-ALS summaries. Tensor outputs may be explicitly flattened for vector methods; degenerate factor bases can rotate, so invariant spectra/residuals are preferable. These sketches are standalone numerical/state helpers, not yet substitutions for every learner's residual bank.
+
+## Robust and low-rank offline mixture controls
+
+Added fixed-degree-of-freedom diagonal multivariate Student-t mixture EM (a shared observation/component latent precision, not independent coordinate t factors), Gaussian mixture of factor analyzers and mixture PPCA with diagonal/isotropic residual noise. Factor EM estimates conditional latent Gaussian moments and joint mean/loading updates; variance floors and size caps are explicit. These are fixed-K transductive controls through `offline`, not DP-t or DP factor-model inference. Their likelihood improvement is checked on synthetic examples; no real-data accuracy claim is made.

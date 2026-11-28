@@ -43,3 +43,5 @@ jobs:
       - run: python run.py optimize --config configs/optimization.json --dry-run
       - run: python run.py optimize --config configs/optimization.json
       - run: python run.py detect --config configs/detector_heavy_tail.json
+      - run: python run.py offline --config configs/smoke.json --algorithm student_t_mixture --params '{"k":5,"iterations":15}'
+      - run: python run.py offline --config configs/smoke.json --algorithm mixture_ppca --params '{"k":5,"rank":2,"iterations":15}'

@@ -362,3 +362,8 @@ register("repr.tucker_core","representation",("tensor",),"tensor",tg.tucker_core
 replace_planned("matrix.tensor_tucker","statistic",("tensor",),"vector",tg.tucker_signature,note="HOSVD unfolding spectra and reconstruction residual")
 replace_planned("matrix.tensor_train","statistic",("tensor",),"vector",tg.tt_signature,note="TT-SVD unfolding spectra and residual")
 replace_planned("matrix.tensor_cp","statistic",("tensor",),"vector",tg.cp_signature,note="Optional TensorLy CP-ALS normalized weights and residual")
+
+from . import robust_mixtures as rm
+for name in ("student_t_mixture","mixture_factor_analyzers","mixture_ppca"):
+    METHODS.pop("cluster."+name,None)
+    register("offline."+name,"cluster",("empirical_set",),"partition",getattr(rm,name),mode="offline",note="Fixed-K offline EM control")

@@ -113,3 +113,9 @@ The temporal branch is a single-path approximation, not a full HDP-HMM inference
     python run.py optimize --config configs/optimization.json
 
 The search uses only common-target development scores, with declared resource/coverage penalties. Set `method` to `bayesian_optimization`, `beam_search` or `evolutionary_search`.
+
+## Robust and low-rank mixture controls
+
+    python run.py offline --config configs/smoke.json --algorithm student_t_mixture --params '{"k":5}'
+    python run.py offline --config configs/smoke.json --algorithm mixture_factor_analyzers --params '{"k":5,"rank":2}'
+    python run.py offline --config configs/smoke.json --algorithm mixture_ppca --params '{"k":5,"rank":2}'
