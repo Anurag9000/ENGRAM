@@ -76,3 +76,6 @@ jobs:
       - run: python run.py train --config configs/spectral_landmarks.json
       - run: python run.py train --config configs/macro_stream.json
       - run: python run.py train --config configs/deletion_dp.json
+      - run: python run.py train --config configs/adaptive_density.json
+      - run: python run.py train --config configs/growing_som.json
+      - run: python run.py regime --config configs/manifold_regime.json

@@ -356,3 +356,13 @@ Added independent thinning of previous active CRP customers followed by conjugat
 ## Projected and relative-connectivity clustering
 
 Added bounded PROCLUS algorithmic control with farthest-first medoid candidate sampling, medoid-local dispersion z-scores, global dimension-budget allocation, iterative low-support/worst-medoid replacement, cluster-local refinement and optional separation-based outlier rejection. Search and outlier details are explicit heuristics, not an original-paper numerical replication. Added CHAMELEON two-phase relative-interconnectivity/relative-closeness merging on a weighted kNN graph; balanced spectral bisection substitutes for the original multilevel graph partitioner, and zero internal cuts use a declared numerical floor. The implementation refuses forced merges across disconnected groups. Both are offline controls with fixed declared K.
+
+## Adaptive density, spread-factor growing SOM and finite manifold geometry
+
+Added causal `adaptive_density`: fading weighted Welford scalar scatter, local regularized RMS bandwidth with configured floors and ceilings, mutual-radius connectivity among sufficiently supported CFs, bounded sparse candidates, pruning and overlap-based persistent macro IDs. Predictions use the old state; prediction abstains until supported macroclusters exist. The density criterion is local effective support rather than an estimate of a globally normalized density. This is a new scoped ENGRAM control, not exact DenStream or an assertion of statistical optimality.
+
+Added `growing_som`: 2x2 causal initialization, Euclidean winner error, spread-factor threshold -d log(SF), four-neighbor growth with interpolation/extrapolation, interior error redistribution and explicit no-growth smoothing phase. Original published random initialization, epoch schedules and preprocessing are not claimed reproduced. The finite lattice and memory cap can block growth, which is recorded.
+
+Added `repr.manifold` as an explicit finite sampled metric-space representation: deduplicated connected symmetric kNN graph and shortest-path distance matrix, with `dist.manifold_geodesic_profile` comparing pairwise geodesic distributions by W1. Compatible with typed window views and representative memory; disconnected graphs fail instead of fabricating distances. This is not a complete manifold invariant, a learned atlas or cross-time point alignment. Complexity is quadratic storage and capped shortest-path computation. Checkpointed retained view matrices are charged to learner memory.
+
+Run the synthetic configs `adaptive_density.json`, `growing_som.json`, and window config `manifold_regime.json`. Numerical and dispatch tests are included; scientific validation remains separate.

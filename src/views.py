@@ -108,7 +108,7 @@ def output_kind(spec,model):
         m=resolve(op)
         if m.function is None or len(m.inputs)!=1 or not compatible(kind,m.inputs[0]):
             raise ValueError("Incompatible unary operator "+str(op))
-        if m.output not in ("scalar","vector","matrix","psd","spd","probability","empirical_set","discrete_matrix","scalar_sample","sequence","subspace","persistence","tensor"):
+        if m.output not in ("scalar","vector","matrix","psd","spd","probability","empirical_set","discrete_matrix","scalar_sample","sequence","subspace","persistence","tensor","manifold"):
             raise ValueError("View operator must produce numerical array")
         return "vector" if m.output=="scalar" else m.output
     if "inputs" in spec:

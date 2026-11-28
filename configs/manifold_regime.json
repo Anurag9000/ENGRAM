@@ -1,0 +1,33 @@
+{
+  "base": "configs/smoke.json",
+  "window": {
+    "length": 16,
+    "stride": 4
+  },
+  "window_views": [
+    {
+      "id": "manifold",
+      "expression": {
+        "op": "repr.manifold",
+        "input": {
+          "source": "window"
+        },
+        "params": {
+          "k": 15,
+          "max_points": 32
+        }
+      },
+      "distance": "dist.manifold_geodesic_profile",
+      "weight": 1,
+      "scale": 1
+    }
+  ],
+  "cluster": {
+    "mode": "view_medoid",
+    "penalty": 0.15,
+    "exemplars": 3,
+    "birth_support": 2,
+    "max_state_bytes": 67108864
+  },
+  "max_total_state_bytes": 134217728
+}

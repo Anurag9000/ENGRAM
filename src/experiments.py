@@ -22,6 +22,8 @@ from .online_spectral import OnlineSpectral
 from .macro_stream import MacroStream
 from .native_stream import NativeStream
 from .deletion_dp import DeletionDP
+from .adaptive_density import AdaptiveDensity
+from .growing_som import GrowingSOM
 from .variational import VariationalDP
 from .temporal_bayes import FranchiseHMM
 from .bayesian_views import BayesianViews
@@ -107,6 +109,8 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in MacroStream.MODES: MacroStream(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in NativeStream.MODES: NativeStream(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in DeletionDP.MODES: DeletionDP(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in AdaptiveDensity.MODES: AdaptiveDensity(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in GrowingSOM.MODES: GrowingSOM(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -131,6 +135,8 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in MacroStream.MODES:return MacroStream(**cfg["cluster"])
     if cfg["cluster"]["mode"] in NativeStream.MODES:return NativeStream(**cfg["cluster"])
     if cfg["cluster"]["mode"] in DeletionDP.MODES:return DeletionDP(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in AdaptiveDensity.MODES:return AdaptiveDensity(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in GrowingSOM.MODES:return GrowingSOM(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -155,6 +161,8 @@ def restore_learner(state):
     if mode in MacroStream.MODES:return MacroStream.restore(state)
     if mode in NativeStream.MODES:return NativeStream.restore(state)
     if mode in DeletionDP.MODES:return DeletionDP.restore(state)
+    if mode in AdaptiveDensity.MODES:return AdaptiveDensity.restore(state)
+    if mode in GrowingSOM.MODES:return GrowingSOM.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):

@@ -174,3 +174,11 @@ Overlapping subspace enumeration: `python run.py subspace --config configs/laten
 Local auxiliary models: `python run.py train-auxiliary --config <spec.json>` accepts `model` (`id`, `input_dim`, `hidden`, `latent`), `training_matrix` (local numeric .npy), `provenance`, `output` (.pt), and `training` (`epochs`, `batch_size`, `lr`, `seed`, `device`). Use the emitted model configuration in the central runner. Generative models are frozen during clustering; no official test split is used by auxiliary training.
 
 Checkpoint-continuation search: `python run.py successive-halving --config configs/successive_halving.json --dry-run`. Remove `--dry-run` to train on fixed stream prefixes, resume promoted candidates, and finish full-length finalists. Do not confuse prefix resource allocation with independent complete-stream promotion.
+
+## Adaptive density, growing SOM, and manifold windows
+
+    python run.py train --config configs/adaptive_density.json
+    python run.py train --config configs/growing_som.json
+    python run.py regime --config configs/manifold_regime.json
+
+See METHODS.md for the exact scoped mathematical definitions and limitations.

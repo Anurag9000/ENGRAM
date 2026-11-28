@@ -772,3 +772,16 @@ for name,fn in (("proclus",proclus),("chameleon",chameleon)):
     METHODS.pop("cluster."+name,None)
     register("cluster."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Bounded algorithmic control with documented heuristic substitutions; not original-paper numerical reproduction")
     register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline")
+
+from .adaptive_density import AdaptiveDensity
+from .growing_som import GrowingSOM
+for cls in (AdaptiveDensity,GrowingSOM):
+    for name in cls.MODES:
+        METHODS.pop("cluster."+name,None)
+        register("cluster."+name,"cluster",("vector",),"assignment",mode="online",
+                 note="Bounded causal adaptive-density or spread-factor GSOM; explicit scope in METHODS.md")
+from .manifold_representation import manifold,geodesic_profile_distance
+replace_planned("repr.manifold","representation",("empirical_set",),"manifold",manifold,
+                note="Connected finite sample metric-space geometry; deduplicated kNN geodesic matrix")
+register("dist.manifold_geodesic_profile","distance",("manifold",)*2,"scalar",geodesic_profile_distance,
+         note="W1 of off-diagonal geodesic distances, not a complete metric-space invariant")
