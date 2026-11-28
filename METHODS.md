@@ -50,3 +50,7 @@ No publication novelty, real-data accuracy, or continual-learning performance ad
 ## Additional Bayesian controls
 
 Full-covariance NIW DP-GMM (dimension-capped), Pitman–Yor Gaussian mixture with weights n_k−discount and alpha+discount*K, spherical DP-means (cosine dissimilarity), and optional reproducible conditional sampling of allocations are implemented. These are sequential allocation approximations, not exact posterior inference or particle filtering. Full NIW covariance uses O(d²) state per component; default dimension cap is 64. The original diagonal model remains unchanged by default.
+
+## Extended numerical estimators
+
+Added robust location/scale, L-moments and cumulants, tail estimators, inequality, KL entropy/KSG mutual information, regularized CCA, distance correlation, dHSIC, sample/approximate entropy, intrinsic dimension, regularized precision, spectral summaries, generalized probability divergences, positive-vector beta divergence, Grassmann/projector/chordal geometry, Burg/von Neumann matrix divergences, rank and sequence comparisons, heat traces and optional persistence transport. KSG and kNN entropy assume continuous samples without tied neighborhoods; high-dimensional reliability remains an experimental question. Several multi-argument operators remain standalone until explicit pairing in view trees is supported. Max-sliced W uses a finite sampled projection maximum, and heat traces are not a complete graph invariant.

@@ -152,3 +152,39 @@ for name in ("pitman_yor","spherical_dp_means","dp_gmm_full"):
     register("cluster."+name,"cluster",("vector",),"assignment",mode="online")
 METHODS.pop("inference.pitman_yor_allocation",None)
 register("inference.pitman_yor_allocation","inference",("vector",),"assignment",mode="online",note="Sequential allocation in cluster.pitman_yor; MAP or conditional sample")
+
+from . import advanced_statistics as advs, advanced_distances as advd
+def replace_planned(id,family,inputs,output,fn,note=""):
+    if id in METHODS and METHODS[id].status!="planned":raise ValueError("Already implemented "+id)
+    METHODS.pop(id,None)
+    register(id,family,inputs,output,fn,note=note)
+for name in ("hodges_lehmann","huber","qn","sn","standardized_moment","bowley_skew","moors_kurtosis","quartile_dispersion","hhi","theil","atkinson","hill_tail","pickands_tail","sample_entropy","approximate_entropy","allan_variance"):
+    replace_planned("stat."+name,"statistic",("scalar_sample",),"scalar",getattr(advs,name))
+for name in ("l_moments","cumulants"):
+    replace_planned("stat."+name,"statistic",("scalar_sample",),"vector",getattr(advs,name))
+for name in ("differential_entropy","intrinsic_dimension"):
+    replace_planned("stat."+name,"statistic",("empirical_set",),"scalar",getattr(advs,name))
+for name in ("precision_matrix","ledoit_wolf"):
+    replace_planned("stat."+name,"statistic",("empirical_set",),"spd" if name=="precision_matrix" else "psd",getattr(advs,name))
+for name in ("spectral_gap","eigenvector_ipr","signed_curvature_mass","spectral_moments"):
+    replace_planned("matrix."+name,"statistic",("vector",),"vector" if name in ("signed_curvature_mass","spectral_moments") else "scalar",getattr(advs,name))
+for name in ("continuous_mi","distance_correlation","cca"):
+    replace_planned("interaction."+name,"interaction",("paired_matrix","paired_matrix"),"vector" if name=="cca" else "scalar",getattr(advs,name))
+replace_planned("interaction.partial_correlation","interaction",("scalar_sample","scalar_sample","paired_matrix"),"scalar",advs.partial_correlation)
+replace_planned("interaction.dhsic","interaction",("paired_matrix","paired_matrix"),"scalar",advs.dhsic,note="dHSIC also accepts more than two aligned arrays directly")
+for name in ("reverse_kl","chernoff","neyman_chi_square","cressie_read","amari_alpha","psi","histogram_intersection"):
+    replace_planned("dist."+name,"distance",("probability","probability"),"scalar",getattr(advd,name))
+for name in ("beta_divergence","itakura_saito","footrule","kendall_distance"):
+    replace_planned("dist."+name,"distance",("vector","vector"),"scalar",getattr(advd,name))
+for name in ("spectral_wasserstein","graph_heat","procrustes"):
+    replace_planned("dist."+name,"distance",("matrix","matrix"),"scalar",getattr(advd,name))
+for name in ("grassmann","projector","chordal"):
+    replace_planned("dist."+name,"distance",("subspace","subspace"),"scalar",getattr(advd,name))
+for name in ("logdet","von_neumann"):
+    replace_planned("dist."+name,"distance",("spd","spd"),"scalar",getattr(advd,name))
+for name in ("max_sliced_wasserstein","frechet"):
+    replace_planned("dist."+name,"distance",("empirical_set","empirical_set"),"scalar",getattr(advd,name))
+for name in ("levenshtein","functional_lp","sobolev"):
+    replace_planned("dist."+name,"distance",("sequence","sequence"),"scalar",getattr(advd,name))
+replace_planned("dist.characteristic_distance","distance",("scalar_sample","scalar_sample"),"scalar",advd.characteristic_distance)
+replace_planned("dist.persistence_wasserstein","distance",("persistence","persistence"),"scalar",advd.persistence_wasserstein,"Optional persim")
