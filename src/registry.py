@@ -465,3 +465,7 @@ for name in ("dp_gibbs_offline","dp_split_merge_offline"):
     register("offline."+name,"cluster",("empirical_set",),"partition",getattr(cp,name),mode="offline",note="Collapsed NIG partition MCMC; no semantic K")
 replace_planned("inference.gibbs","inference",("empirical_set",),"partition_posterior_sample",cp.fit_partition,note="Offline collapsed DP Gibbs sweeps")
 replace_planned("inference.split_merge_sampling","inference",("empirical_set","partition"),"partition",cp.split_merge,note="Random anchored split/merge MH kernel with explicit proposal ratio")
+
+from .adaptive_encoder import AdaptiveEncoder
+register("cluster.adaptive_autoencoder_engram","cluster",("vector",),"assignment",mode="online",note="Post-assignment reconstruction updates; raw exemplar bank re-encoded at current weights")
+replace_planned("model.adaptive_encoder","model",("vector_stream",),"adaptive_learner",AdaptiveEncoder,note="Integrated adaptive downstream vector autoencoder; not backbone fine-tuning")

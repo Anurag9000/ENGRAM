@@ -155,3 +155,5 @@ Additional optional PyTorch offline controls:
     python run.py offline --config configs/smoke.json --algorithm deepcluster_vectors --params '{"k":5,"epochs":5}'
 
 These train small neural heads on the selected stream feature matrix and report transductive metrics only.
+
+Adaptive downstream encoder control: `python run.py train --config configs/adaptive_encoder.json`. Set `cluster.train_encoder` false for the matched frozen random encoder comparison.
