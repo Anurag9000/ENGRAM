@@ -86,3 +86,7 @@ def coregularized_spectral(views,k,w=None,gammas=None,penalty=.5,iterations=10,s
     return KMeans(k,n_init=10,random_state=seed).fit_predict(Z)
 
 ALGORITHMS={n:globals()[n] for n in ("multiview_kmeans","multiview_mixture","multiple_kernel_clustering","consensus_clustering","hierarchical_multiview","multiview_graph","coregularized_spectral")}
+
+# Import after aligned/coassociation definitions to avoid initialization cycles.
+from .expert_multiview import ALGORITHMS as EXPERTS
+ALGORITHMS.update(EXPERTS)

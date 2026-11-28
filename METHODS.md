@@ -312,3 +312,7 @@ Added fixed-bin CSI (Jeffreys/PSI convention), common-cloud kNN geodesic and Mar
 ## Local self-supervised learning controls
 
 Added vector-domain SimCLR (symmetric NT-Xent), MoCo (EMA key encoder and FIFO negative queue), BYOL (EMA teacher and online predictor), VICReg (invariance/variance/covariance), Barlow Twins (cross-correlation redundancy objective), and feature-mask reconstruction (MAE-style, not a patch transformer). All use the existing explicit independent training-matrix checkpoint workflow and frozen central runner. Pointwise auxiliary probes use consistency or masked reconstruction, not a fabricated singleton contrastive/batch covariance loss. These small MLP controls do not reproduce published image-backbone pipelines. Corrected CSI normalization to follow the aligned probability contract.
+
+## Additional multiview clustering controls
+
+Integrated fixed-K product-of-experts (conditional independent Gaussian view emissions), a normalized mixture-of-experts with component-specific expert weights and fixed broad Gaussian backgrounds in inactive views, repeated base-partition evidence accumulation using average linkage on coassociation dissimilarity, aligned supra-graph multiplex spectral clustering, and a Pareto-shortlist multiobjective centroid heuristic. All use `multiview-offline`. The mixture density remains defined on the full joint observation; unlike averaging marginal log likelihoods, expert choices share a common observation space. None is causal online inference or a global Pareto optimum certificate.

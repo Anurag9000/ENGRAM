@@ -691,3 +691,10 @@ for name in ssl.MODES:
 for name in ("simclr_loss","vicreg_loss","barlow_loss"):
     register("objective."+name,"objective",("paired_matrix",)*2,"scalar",getattr(ssl,name),note="Batched vector SSL objective")
     _optional("torch","objective."+name)
+
+# MULTIVIEW is populated by both original and expert control modules.
+from .expert_multiview import ALGORITHMS as EXPERT_MULTIVIEW
+for name,fn in EXPERT_MULTIVIEW.items():
+    # The original MULTIVIEW loop already registered these offline names.
+    if "offline."+name not in METHODS:
+        register("offline."+name,"cluster",("aligned_vector_views",),"partition",fn,mode="offline",note="Aligned bounded multiview control")
