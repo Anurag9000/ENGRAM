@@ -106,3 +106,10 @@ DEC/IDEC are transductive, not continual learning methods.
     python run.py train --config configs/bayesian_views.json
 
 The temporal branch is a single-path approximation, not a full HDP-HMM inference implementation. Shared Bayesian views require vector observations and a declared independent likelihood model.
+
+## Adaptive finite-space optimization
+
+    python run.py optimize --config configs/optimization.json --dry-run
+    python run.py optimize --config configs/optimization.json
+
+The search uses only common-target development scores, with declared resource/coverage penalties. Set `method` to `bayesian_optimization`, `beam_search` or `evolutionary_search`.

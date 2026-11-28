@@ -342,3 +342,7 @@ replace_planned("stat.granger_predictability","interaction",("scalar_sample","sc
 
 for name in pg.PARAMETER_SOURCES:
     register("obs."+name,"observable",("model","input"),"tensor",mode="probe",note="Integrated bounded selected-parameter geometry; synthetic feature Fisher explicitly declared")
+
+from .optimization import choose_candidate
+for name in ("bayesian_optimization","evolutionary_search","beam_search"):
+    replace_planned("search."+name,"search",("finite_candidate_space","development_history"),"candidate",partial(choose_candidate,method=name),note="Bounded finite categorical search; label-free common-target runner")

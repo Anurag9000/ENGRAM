@@ -15,6 +15,7 @@ from src.particle_experiment import run_particles
 from src.selection import rank_runs
 from src.design import design,assign,promote,estimate
 from src.paired_report import compare_runs
+from src.optimization import optimize
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -38,6 +39,7 @@ def main():
     p=sub.add_parser("particles"); p.add_argument("--config",required=True)
     p=sub.add_parser("detect"); p.add_argument("--config",required=True)
     p=sub.add_parser("regime"); p.add_argument("--config",required=True)
+    p=sub.add_parser("optimize");p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("promote");p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("compare");p.add_argument("--config",required=True)
     p=sub.add_parser("rank");p.add_argument("--group",default="runs")
@@ -60,6 +62,9 @@ def main():
     elif a.command=="calibrate": print(json.dumps(calibrate(a.run,a.beta),indent=2))
     elif a.command=="evaluate": print(json.dumps(evaluate(a.run,a.split),indent=2))
     elif a.command=="lock": print(json.dumps(lock(a.run),indent=2))
+    elif a.command=="optimize":
+        spec=config(a.config);spec["base_config"]=config(spec.pop("base"))
+        print(json.dumps(optimize(spec,a.dry_run),indent=2))
     elif a.command=="promote":
         spec=config(a.config);spec["rungs"]=[config(p) if isinstance(p,str) else p for p in spec["rungs"]]
         print(json.dumps(promote(spec,a.dry_run),indent=2))

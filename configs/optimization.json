@@ -1,0 +1,26 @@
+{
+  "base": "configs/selection.json",
+  "method": "bayesian_optimization",
+  "axes": {
+    "cluster.penalty": [
+      0.15,
+      0.3,
+      0.5,
+      0.8,
+      1.2,
+      1.6
+    ],
+    "cluster.exemplars": [
+      0,
+      2
+    ]
+  },
+  "trials": 5,
+  "initial": 2,
+  "seeds": [
+    42
+  ],
+  "seed": 42,
+  "coverage_penalty": 1,
+  "byte_penalty": 0.01
+}
