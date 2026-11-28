@@ -742,3 +742,8 @@ for name,fn in ADVANCED_CLUSTER.items():
     register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Bounded offline control; see METHODS.md for geometry and assumptions")
 for name in ("bayesian_hierarchy","distribution_barycenters"):
     replace_planned("cluster."+name,"cluster",("empirical_set",),"partition",ADVANCED_CLUSTER[name],note="Offline scoped model; not causal streaming")
+
+from .macro_stream import MacroStream
+for name in MacroStream.MODES:
+    METHODS.pop("cluster."+name,None)
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="Bounded causal periodic macro extraction; no full historical repartitioning")
