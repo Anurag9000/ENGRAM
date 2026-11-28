@@ -235,3 +235,41 @@ from .stream_density import DensityStream
 for name in DensityStream.MODES:
     register("cluster."+name,"cluster",("vector",),"assignment",mode="online",
         note="Cold-start DenStream adaptation" if name=="denstream_cold" else "CluStream-inspired online microcluster stage only")
+
+from . import dependence as dep, more_distances as md, density_signatures as ds
+for name in ("biweight_midvariance","factorial_moment","extremal_index","dfa","lempel_ziv"):
+    replace_planned("stat."+name,"statistic",("scalar_sample",),"scalar",getattr(dep,name))
+for name in ("gev","gpd","pacf","multiscale_entropy"):
+    replace_planned("stat."+name,"statistic",("scalar_sample",),"vector",getattr(dep,name))
+for name in ("robust_covariance","sparse_precision"):
+    replace_planned("stat."+name,"statistic",("empirical_set",),"psd" if name=="robust_covariance" else "spd",getattr(dep,name))
+for name in ("local_reachability_density","lofs","hubness"):
+    replace_planned("stat."+name,"statistic",("empirical_set",),"vector",getattr(dep,name))
+for name in ("tail_dependence","conditional_entropy","transfer_entropy","co_skewness","co_kurtosis","odds_ratio","lagged_mi","phase_locking","cross_spectrum"):
+    id=("stat." if name in ("tail_dependence","conditional_entropy","phase_locking","cross_spectrum") else "interaction.")+name
+    # Multi-input view operations must use the interaction family.
+    replace_planned(id,"interaction",("scalar_sample","scalar_sample"),"vector" if name=="cross_spectrum" else "scalar",getattr(dep,name))
+for name in ("continuous_cmi","cross_cumulant","cofiring","svcca","conditional_covariance","conditional_quantile"):
+    kinds={"continuous_cmi":("paired_matrix",)*3,"cross_cumulant":("scalar_sample",)*4,
+           "cofiring":("paired_matrix",)*2,"svcca":("paired_matrix",)*2,
+           "conditional_covariance":("paired_matrix","scalar_sample"),"conditional_quantile":("paired_matrix","scalar_sample")}[name]
+    replace_planned("interaction."+name,"interaction",kinds,"psd" if name=="conditional_covariance" else "vector" if name in ("svcca","conditional_quantile") else "scalar",getattr(dep,name))
+replace_planned("matrix.coherence","statistic",("matrix",),"scalar",dep.coherence)
+replace_planned("matrix.commutator","interaction",("matrix","matrix"),"matrix",dep.commutator)
+replace_planned("matrix.resolvent","statistic",("matrix",),"matrix",dep.resolvent)
+replace_planned("stat.weighted_welford","interaction",("paired_matrix","scalar_sample"),"vector",dep.weighted_welford)
+for name in ("general_f","density_power","gamma_divergence"):
+    replace_planned("dist."+name,"distance",("probability","probability"),"scalar",getattr(md,name))
+replace_planned("dist.bregman","distance",("vector","vector"),"scalar",md.bregman)
+for name in ("multikernel_mmd","copula_distance"):
+    replace_planned("dist."+name,"distance",("empirical_set","empirical_set"),"scalar",getattr(md,name))
+for name in ("laplace_distance","mgf_distance","cumulant_distance","survival_distance","levy","acf_distance"):
+    replace_planned("dist."+name,"distance",("scalar_sample","scalar_sample"),"scalar",getattr(md,name))
+for name in ("rv","kernel_cka"):
+    replace_planned("dist."+name,"distance",("paired_matrix","paired_matrix"),"scalar",getattr(md,name),note="Requires aligned rows; standalone comparison")
+replace_planned("dist.transition_distance","distance",("matrix","matrix"),"scalar",md.transition_distance)
+for name in ("betti_distance","landscape_distance"):
+    replace_planned("dist."+name,"distance",("persistence","persistence"),"scalar",getattr(md,name))
+for name in ("ecdf","survival_function","quantile_function","kde","gaussian_density","student_density","characteristic_function","laplace_transform","mgf"):
+    replace_planned("repr."+name,"representation",("scalar_sample",),"vector",getattr(ds,name))
+replace_planned("repr.kernel_mean_embedding","representation",("empirical_set",),"vector",ds.kernel_mean_embedding)

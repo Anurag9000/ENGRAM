@@ -73,7 +73,7 @@ def output_kind(spec,model):
         m=resolve(op)
         if m.function is None or len(m.inputs)!=1 or not compatible(kind,m.inputs[0]):
             raise ValueError("Incompatible unary operator "+str(op))
-        if m.output not in ("scalar","vector","matrix","psd","spd"):
+        if m.output not in ("scalar","vector","matrix","psd","spd","probability","empirical_set","discrete_matrix","scalar_sample","sequence","subspace","persistence"):
             raise ValueError("View operator must produce numerical array")
         return "vector" if m.output=="scalar" else m.output
     if "inputs" in spec:
@@ -168,7 +168,7 @@ class ViewExtractor:
                 out=np.concatenate(a,axis=1) if op=="joint_tokens" else cross_covariance(*a)
             else:
                 m=resolve(op,"interaction")
-                if not items[0].alignment or any(i.alignment!=items[0].alignment for i in items) or any(len(q)!=len(a[0]) for q in a):
+                if op!="matrix.commutator" and (not items[0].alignment or any(i.alignment!=items[0].alignment for i in items) or any(len(q)!=len(a[0]) for q in a)):
                     raise ValueError("Aligned sample/token rows required")
                 out=m.function(*a,**p)
             out=np.atleast_1d(out)
