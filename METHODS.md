@@ -74,3 +74,7 @@ Added a common raw-vector or fixed 8×8 RGB block-mean target. Fit cluster-condi
 ## Adaptive fusion extension
 
 ViewEngram can optionally learn global weights using a bounded EMA of each view's normalized pre-update discrepancy margin between the assigned medoid and its closest alternative. Fixed prior weights and a minimum prior-mixture fraction prevent automatic removal of views. Weight updates are causal and checkpointed; fixed fusion remains default. This is a self-consistency heuristic with possible confirmation bias, not calibrated reliability or a proof of better discovery. Adaptive weights alter the geometry of existing representatives, so comparison against fixed weights and separate null calibration are necessary. A bounded monotone distance transform is also available, but is not rank voting.
+
+## Graph, topology and transport extension
+
+Added weighted kNN graphs, normalized Laplacian heat signatures, DeltaCon affinities, Weisfeiler–Lehman kernel-induced distances, optional time-limited graph edit, Betti curves, persistence entropy, fixed-grid landscapes/images, entropy-inclusive debiased Sinkhorn and POT GW/FGW/partial/unbalanced transport. Unbalanced transport returns ground cost rather than the full regularized objective; graph edit may be a timeout upper bound; GW/FGW have local solutions. Optional POT numerical smoke tests require the extra dependency. Graph and persistence view expressions use the same typed registry.

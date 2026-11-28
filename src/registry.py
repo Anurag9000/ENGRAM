@@ -214,3 +214,19 @@ replace_planned("search.pareto_promotion","search",("metric_rows",),"pareto_fron
 
 METHODS.pop("fusion.adaptive_reliability",None)
 register("fusion.adaptive_reliability","fusion",("multiview",),"weights",mode="online",note="ViewEngram global EMA of pre-update assignment/alternative margins; heuristic, no labels")
+
+from . import graph_transport as gt
+for name in ("sinkhorn","gromov_wasserstein","fused_gromov_wasserstein","partial_ot","unbalanced_ot"):
+    replace_planned("dist."+name,"distance",("empirical_set","empirical_set"),"scalar",getattr(gt,name),
+        note="Optional POT; local/regularized transport solver; unbalanced_ot returns ground cost")
+for name in ("netlsd","deltacon","graph_edit"):
+    replace_planned("dist."+name,"distance",("matrix","matrix"),"scalar",getattr(gt,name),
+        note="Graph edit may return timeout upper bound" if name=="graph_edit" else "Graph adjacency input")
+replace_planned("dist.wl_kernel","distance",("matrix","matrix"),"scalar",gt.wl_distance,note="Kernel-induced distance; raw WL similarity in graph_transport.wl_kernel")
+register("kernel.wl","kernel",("matrix","matrix"),"scalar",gt.wl_kernel)
+replace_planned("repr.knn_graph","representation",("empirical_set",),"matrix",gt.knn_graph)
+replace_planned("stat.graph_degree","statistic",("matrix",),"vector",gt.graph_degree)
+replace_planned("stat.betti","statistic",("persistence",),"vector",gt.betti)
+replace_planned("stat.persistence_entropy","statistic",("persistence",),"scalar",gt.persistence_entropy)
+for name in ("persistence_landscape","persistence_image"):
+    replace_planned("repr."+name,"representation",("persistence",),"vector",getattr(gt,name))
