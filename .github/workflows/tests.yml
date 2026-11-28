@@ -56,3 +56,4 @@ jobs:
       - run: python run.py train --config configs/indexed_engram.json
       - run: python run.py train --config configs/robust_dp.json
       - run: python run.py train --config configs/merge_reduce.json
+      - run: python run.py offline --config configs/smoke.json --algorithm dp_split_merge_offline --params '{"sweeps":2,"split_merge_moves":1}'

@@ -26,6 +26,9 @@ def offline(name,x,**params):
     if name in ("swav_vectors","vade_vectors"):
         from . import deep_mixture_controls
         return getattr(deep_mixture_controls,name)(x,**params)
+    if name in ("dp_gibbs_offline","dp_split_merge_offline"):
+        from . import collapsed_partition
+        return getattr(collapsed_partition,name)(x,**params)
     if name in ("dec","idec"):
         from . import deep_baselines
         return getattr(deep_baselines,name)(x,**params)

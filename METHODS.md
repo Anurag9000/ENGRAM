@@ -212,3 +212,7 @@ All multi-view fusion modes now select among absolutely compatible existing comp
 ## Nonlinear and higher-order spectral signatures
 
 Added fuzzy entropy with explicit distance/scale convention, segmented bispectrum and fourth-cumulant trispectrum real/imaginary signatures, squared bicoherence at specified FFT tuples, rescaled-range Hurst slope, local PCA variance profiles, optional ADF/KPSS/Phillips–Perron statistics and time-aggregated CWT coherence. Optional statsmodels/arch/PyWavelets dependencies are lazy. These are descriptive finite estimators, not universal stationarity tests or evidence of causation; sparse/zero-energy support is handled explicitly. No local wavelet-coherence map or theoretical polyspectral consistency is claimed.
+
+## Collapsed partition MCMC
+
+Added offline diagonal NIG DP Gaussian Gibbs sweeps and reversible random anchored split/merge Metropolis–Hastings moves. The split allocates non-anchor members by fair coin, and the merge is deterministic conditional on the chosen anchor pair, with the corresponding proposal ratio. This is not restricted-Gibbs split/merge or online inference. The final partition is one posterior sample, with log-joint trace and acceptance counts available via the fit helper. Sample and dimension caps bound repeated all-past access. No semantic K, no labels and no claim of mixing/convergence.

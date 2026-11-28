@@ -459,3 +459,9 @@ for name in ("bispectrum","bicoherence","trispectrum"):
     replace_planned("stat."+name,"statistic",("scalar_sample",),"vector",getattr(ss,name),note="Segmented FFT bin signature")
 replace_planned("stat.local_tangent","statistic",("empirical_set",),"vector",ss.local_tangent,note="Local PCA explained variance profile")
 replace_planned("stat.wavelet_coherence","interaction",("scalar_sample","scalar_sample"),"vector",ss.wavelet_coherence,note="Optional PyWavelets; scale-wise time-aggregated coherence")
+
+from . import collapsed_partition as cp
+for name in ("dp_gibbs_offline","dp_split_merge_offline"):
+    register("offline."+name,"cluster",("empirical_set",),"partition",getattr(cp,name),mode="offline",note="Collapsed NIG partition MCMC; no semantic K")
+replace_planned("inference.gibbs","inference",("empirical_set",),"partition_posterior_sample",cp.fit_partition,note="Offline collapsed DP Gibbs sweeps")
+replace_planned("inference.split_merge_sampling","inference",("empirical_set","partition"),"partition",cp.split_merge,note="Random anchored split/merge MH kernel with explicit proposal ratio")
