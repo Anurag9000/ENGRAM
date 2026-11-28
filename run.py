@@ -1,7 +1,7 @@
 """Central ENGRAM entry point. See METHODS.md for implemented versus planned scope."""
 import argparse,json,sys,unittest
 from pathlib import Path
-from src.registry import rows
+from src.registry import rows,coverage
 from src.experiments import DEFAULT,validate,prepare,run
 from src.search import grid,view_grid,expression_space
 from src.results import report
@@ -24,6 +24,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
     p=sub.add_parser("list"); p.add_argument("--family")
+    p.add_argument("--status")
+    sub.add_parser("coverage")
     for cmd in ("validate","prepare","train","extract"):
         p=sub.add_parser(cmd); p.add_argument("--config"); p.add_argument("--seed",type=int)
         p.add_argument("--device"); p.add_argument("--out"); p.add_argument("--dry-run",action="store_true"); p.add_argument("--allow-download",action="store_true")
@@ -46,7 +48,8 @@ def main():
     p=sub.add_parser("report"); p.add_argument("--group",default="runs")
     sub.add_parser("test")
     a=parser.parse_args()
-    if a.command=="list": print(json.dumps(rows(a.family),indent=2))
+    if a.command=="list": print(json.dumps([r for r in rows(a.family) if not a.status or r["status"]==a.status],indent=2))
+    elif a.command=="coverage": print(json.dumps(coverage(),indent=2))
     elif a.command=="test":
         result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover("tests"))
         return 0 if result.wasSuccessful() else 1
@@ -79,7 +82,10 @@ def main():
         if "view_space" in spec:
             space=spec["view_space"]
             if "generate" in space:
-                space={**space,"expressions":expression_space(**space["generate"])}
+                generation=dict(space["generate"]);generation.setdefault("model",base["model"]["id"]);generation["return_report"]=True
+                expressions,generation_report=expression_space(**generation)
+                space={**space,"expressions":expressions}
+                print(json.dumps({"expression_generation":generation_report}),file=sys.stderr)
             candidates,coverage=view_grid(base,space,spec["max_trials"])
             print(json.dumps({"view_search":coverage}),file=sys.stderr)
         else:

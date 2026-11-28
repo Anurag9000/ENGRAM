@@ -146,3 +146,7 @@ Added mergeable Count-Min frequency estimates and checkpointable randomized fixe
 ## Robust and low-rank offline mixture controls
 
 Added fixed-degree-of-freedom diagonal multivariate Student-t mixture EM (a shared observation/component latent precision, not independent coordinate t factors), Gaussian mixture of factor analyzers and mixture PPCA with diagonal/isotropic residual noise. Factor EM estimates conditional latent Gaussian moments and joint mean/loading updates; variance floors and size caps are explicit. These are fixed-K transductive controls through `offline`, not DP-t or DP factor-model inference. Their likelihood improvement is checked on synthetic examples; no real-data accuracy claim is made.
+
+## Typed search coverage
+
+Recursive generation now filters incompatible expression types before consuming the accepted-expression limit, bounds attempted expressions separately, reports rejected reasons and supports ordered or explicitly symmetric arguments with optional repeated operands. Directional is the conservative default; no broad algebraic equivalence claims are made. Distance parameters are checked at catalog construction; shape and aligned-row constraints still need runtime checks. `coverage` reports live registry identifiers and declared statuses rather than an inflated percentage of scientific completion. Tensor reshapes now retain explicit axis metadata in the view result.

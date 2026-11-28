@@ -238,4 +238,6 @@ class ViewExtractor:
             m=resolve(op)
             out=m.function(a,**p)
         kind=output_kind(s,self.model_kind)
-        return Observation(finite(np.atleast_1d(out)),kind,("feature",) if np.ndim(out)<=1 else ("row","feature"),align)
+        value=finite(np.atleast_1d(out))
+        axes=tuple("axis_"+str(i) for i in range(value.ndim)) if kind=="tensor" else ("feature",) if value.ndim==1 else ("row","feature")
+        return Observation(value,kind,axes,align)

@@ -367,3 +367,14 @@ from . import robust_mixtures as rm
 for name in ("student_t_mixture","mixture_factor_analyzers","mixture_ppca"):
     METHODS.pop("cluster."+name,None)
     register("offline."+name,"cluster",("empirical_set",),"partition",getattr(rm,name),mode="offline",note="Fixed-K offline EM control")
+
+
+def coverage():
+    """Live registry inventory, not a percentage of research completeness."""
+    from collections import Counter,defaultdict
+    total=Counter();families=defaultdict(Counter)
+    for method in METHODS.values():
+        total[method.status]+=1;families[method.family][method.status]+=1
+    return {"total_identifiers":len(METHODS),"statuses":dict(total),
+            "by_family":{k:dict(v) for k,v in sorted(families.items())},
+            "note":"Identifiers include aliases, variants and standalone helpers. Implemented_unverified is not scientific validation or end-to-end coverage."}

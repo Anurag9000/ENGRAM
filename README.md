@@ -119,3 +119,10 @@ The search uses only common-target development scores, with declared resource/co
     python run.py offline --config configs/smoke.json --algorithm student_t_mixture --params '{"k":5}'
     python run.py offline --config configs/smoke.json --algorithm mixture_factor_analyzers --params '{"k":5,"rank":2}'
     python run.py offline --config configs/smoke.json --algorithm mixture_ppca --params '{"k":5,"rank":2}'
+
+## Method inventory
+
+    python run.py coverage
+    python run.py list --status planned
+
+Counts are method identifiers, not distinct algorithms or evidence of scientific validation.

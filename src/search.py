@@ -1,6 +1,8 @@
 """Finite lazy grid and compatible view-subset enumeration."""
 from copy import deepcopy
-from itertools import product,islice,combinations
+from itertools import product,islice,combinations,combinations_with_replacement,permutations
+import inspect
+from collections import Counter
 from .utils import fingerprint
 from .views import output_kind,compatible
 from .registry import resolve
@@ -33,11 +35,12 @@ def view_catalog(space,model):
             d=choice if isinstance(choice,dict) else {"id":choice}
             try:
                 method=resolve(d["id"],"distance")
-                if len(method.inputs)!=2 or not all(compatible(kind,k) for k in method.inputs):
+                if method.function is None or len(method.inputs)!=2 or not all(compatible(kind,k) for k in method.inputs):
                     raise ValueError("Incompatible representation")
+                inspect.signature(method.function).bind(None,None,**d.get("params",{}))
                 result.append({"id":"v_"+fingerprint([expr,d])[:10],"expression":expr,"distance":d["id"],
                     "params":d.get("params",{}),"scale":d.get("scale",1.),"weight":d.get("weight",1.)})
-            except (ValueError,KeyError) as e:
+            except (ValueError,KeyError,TypeError) as e:
                 invalid.append({"expression":i,"distance":d["id"],"reason":str(e)})
     seen=set();unique=[]
     for v in result:
@@ -57,37 +60,54 @@ def view_grid(base,space,max_trials):
                 yield c
     return islice(generate(),max_trials),{"compatible_views":len(catalog),"rejected":invalid}
 
-def expression_space(sources,unary,binary,max_depth=1,max_expressions=1000,higher=None):
-    """Bounded typed expression generation; validity is checked by view_catalog.
+def expression_space(sources,unary,binary,max_depth=1,max_expressions=1000,higher=None,
+                     model=None,max_attempts=100000,return_report=False):
+    """Finite recursive grammar with optional early type filtering.
 
-    Each operator has id and optional params. No arbitrary code evaluation.
-    Pairing-sensitive operators still require runtime aligned observations.
+    Ordered operators enumerate permutations; symmetric operators enumerate
+    combinations. Repeated arguments require repeat=true. Only explicitly
+    declared symmetric operations are canonicalized; unknown identities are
+    not assumed. Shape/alignment conditions still require observed data.
     """
-    if max_depth<0 or max_expressions<1: raise ValueError("Invalid expression limits")
-    pool=[];seen=set()
+    if max_depth<0 or max_expressions<1 or max_attempts<1:raise ValueError("Invalid expression limits")
+    pool=[];seen=set();stats=Counter();reasons=Counter()
     def add(x):
+        if len(pool)>=max_expressions or stats["attempted"]>=max_attempts:return False
+        stats["attempted"]+=1
         h=fingerprint(x)
-        if h not in seen and len(pool)<max_expressions:
-            seen.add(h);pool.append(x);return True
-        return False
-    for s in sources: add(s)
+        if h in seen:
+            stats["deduplicated"]+=1;return True
+        seen.add(h)
+        if model is not None:
+            try:output_kind(x,model)
+            except (ValueError,KeyError,TypeError) as e:
+                stats["rejected"]+=1;reasons[str(e)]+=1;return True
+        pool.append(x);stats["accepted"]+=1
+        return True
+    def finish():
+        report={"counts":dict(stats),"rejection_reasons":dict(reasons),"max_attempts":max_attempts,
+                "max_expressions":max_expressions,"type_filter_model":model,
+                "stopped_at_cap":len(pool)>=max_expressions or stats["attempted"]>=max_attempts}
+        return (pool,report) if return_report else pool
+    for source in sources:
+        if not add(deepcopy(source)):return finish()
     higher=higher or []
     for _ in range(max_depth):
-        prior=list(pool)
+        prior=list(pool);start=len(pool)
         for x in prior:
             for op in unary:
-                add({"op":op["id"],"input":x,"params":op.get("params",{})})
-                if len(pool)>=max_expressions:return pool
-        for a,b in combinations(prior,2):
-            for op in binary:
-                add({"op":op["id"],"inputs":[a,b],"params":op.get("params",{})})
-                if op.get("directional",False):
-                    add({"op":op["id"],"inputs":[b,a],"params":op.get("params",{})})
-                if len(pool)>=max_expressions:return pool
-        for op in higher:
-            arity=op.get("arity",3)
-            if arity<3:raise ValueError("Higher-order operator arity >=3")
-            for group in combinations(prior,arity):
-                add({"op":op["id"],"inputs":list(group),"params":op.get("params",{})})
-                if len(pool)>=max_expressions:return pool
-    return pool
+                if not add({"op":op["id"],"input":x,"params":op.get("params",{})}):return finish()
+        for op,arity in [(v,2) for v in binary]+[(v,v.get("arity",3)) for v in higher]:
+            if arity<2 or arity>8:raise ValueError("Supported interaction arity 2–8")
+            directional=op.get("directional",True)
+            repeat=op.get("repeat",False)
+            if directional:
+                groups=product(prior,repeat=arity) if repeat else permutations(prior,arity)
+            else:
+                groups=combinations_with_replacement(prior,arity) if repeat else combinations(prior,arity)
+            for group in groups:
+                inputs=list(group)
+                if not directional:inputs.sort(key=fingerprint)
+                if not add({"op":op["id"],"inputs":inputs,"params":op.get("params",{})}):return finish()
+        if len(pool)==start:break
+    return finish()
