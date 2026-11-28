@@ -1,0 +1,11 @@
+{
+  "configs": [
+    "configs/smoke.json",
+    "configs/adaptive_encoder.json"
+  ],
+  "slots": [
+    "cpu",
+    "cpu"
+  ],
+  "threads_per_worker": 1
+}

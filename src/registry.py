@@ -469,3 +469,6 @@ replace_planned("inference.split_merge_sampling","inference",("empirical_set","p
 from .adaptive_encoder import AdaptiveEncoder
 register("cluster.adaptive_autoencoder_engram","cluster",("vector",),"assignment",mode="online",note="Post-assignment reconstruction updates; raw exemplar bank re-encoded at current weights")
 replace_planned("model.adaptive_encoder","model",("vector_stream",),"adaptive_learner",AdaptiveEncoder,note="Integrated adaptive downstream vector autoencoder; not backbone fine-tuning")
+
+from .scheduling import brackets
+replace_planned("search.hyperband","search",("resource_levels",),"brackets",brackets,note="Hyperband bracket counts; integrated independent-rung runner, not continuation")

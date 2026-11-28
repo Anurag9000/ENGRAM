@@ -1,0 +1,100 @@
+{
+  "axes": {
+    "cluster.penalty": [
+      0.15,
+      0.4,
+      0.8,
+      1.5
+    ]
+  },
+  "design": "sobol",
+  "eta": 2,
+  "rungs": [
+    {
+      "name": "shifted",
+      "seed": 42,
+      "device": "cpu",
+      "data": {
+        "dataset": "synthetic",
+        "n": 120,
+        "d": 8,
+        "classes": 5,
+        "partition_seed": 11,
+        "stream_n": 80,
+        "development_n": 20,
+        "calibration_n": 20
+      },
+      "stream": {
+        "kind": "gradual",
+        "checkpoint_every": 100,
+        "shift": {
+          "kind": "covariance_rotation",
+          "strength": 0.5
+        }
+      },
+      "model": {
+        "id": "identity"
+      },
+      "transforms": [
+        {
+          "id": "transform.identity",
+          "params": {}
+        }
+      ],
+      "cluster": {
+        "mode": "dp_means",
+        "penalty": 0.4,
+        "exemplars": 0
+      },
+      "eval": {
+        "soft": false,
+        "label_free_selection": true
+      },
+      "output": "runs"
+    },
+    {
+      "name": "shifted",
+      "seed": 42,
+      "device": "cpu",
+      "data": {
+        "dataset": "synthetic",
+        "n": 600,
+        "d": 8,
+        "classes": 5,
+        "partition_seed": 11,
+        "stream_n": 400,
+        "development_n": 100,
+        "calibration_n": 100
+      },
+      "stream": {
+        "kind": "gradual",
+        "checkpoint_every": 100,
+        "shift": {
+          "kind": "covariance_rotation",
+          "strength": 0.5
+        }
+      },
+      "model": {
+        "id": "identity"
+      },
+      "transforms": [
+        {
+          "id": "transform.identity",
+          "params": {}
+        }
+      ],
+      "cluster": {
+        "mode": "dp_means",
+        "penalty": 0.4,
+        "exemplars": 0
+      },
+      "eval": {
+        "soft": false,
+        "label_free_selection": true
+      },
+      "output": "runs"
+    }
+  ],
+  "max_trials": 6,
+  "coverage_penalty": 1
+}

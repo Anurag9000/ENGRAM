@@ -157,3 +157,10 @@ Additional optional PyTorch offline controls:
 These train small neural heads on the selected stream feature matrix and report transductive metrics only.
 
 Adaptive downstream encoder control: `python run.py train --config configs/adaptive_encoder.json`. Set `cluster.train_encoder` false for the matched frozen random encoder comparison.
+
+Independent-rung bracket search and local scheduling:
+
+    python run.py hyperband --config configs/hyperband.json --dry-run
+    python run.py parallel --config configs/parallel.json --dry-run
+
+Remove `--dry-run` to execute. GPU slots must be explicitly configured as `cuda:<physical index>`; each isolated worker sees one device. Use a separate output/config for independent repetitions.

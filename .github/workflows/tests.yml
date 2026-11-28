@@ -58,3 +58,5 @@ jobs:
       - run: python run.py train --config configs/merge_reduce.json
       - run: python run.py offline --config configs/smoke.json --algorithm dp_split_merge_offline --params '{"sweeps":2,"split_merge_moves":1}'
       - run: python run.py train --config configs/adaptive_encoder.json
+      - run: python run.py hyperband --config configs/hyperband.json --dry-run
+      - run: python run.py parallel --config configs/parallel.json --dry-run

@@ -16,6 +16,7 @@ from src.selection import rank_runs
 from src.design import design,assign,promote,estimate
 from src.paired_report import compare_runs
 from src.optimization import optimize
+from src.scheduling import hyperband,parallel
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -42,6 +43,8 @@ def main():
     p=sub.add_parser("detect"); p.add_argument("--config",required=True)
     p=sub.add_parser("regime"); p.add_argument("--config",required=True)
     p=sub.add_parser("optimize");p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
+    for cmd in ("hyperband","parallel"):
+        p=sub.add_parser(cmd);p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("promote");p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("compare");p.add_argument("--config",required=True)
     p=sub.add_parser("rank");p.add_argument("--group",default="runs")
@@ -68,6 +71,13 @@ def main():
     elif a.command=="optimize":
         spec=config(a.config);spec["base_config"]=config(spec.pop("base"))
         print(json.dumps(optimize(spec,a.dry_run),indent=2))
+    elif a.command=="hyperband":
+        spec=config(a.config);spec["rungs"]=[config(p) if isinstance(p,str) else p for p in spec["rungs"]]
+        print(json.dumps(hyperband(spec,a.dry_run),indent=2))
+    elif a.command=="parallel":
+        spec=config(a.config);spec["configs"]=[config(p) if isinstance(p,str) else p for p in spec["configs"]]
+        result=parallel(spec,a.dry_run);print(json.dumps(result,indent=2))
+        if not a.dry_run and result["completed"]!=len(result["jobs"]):return 1
     elif a.command=="promote":
         spec=config(a.config);spec["rungs"]=[config(p) if isinstance(p,str) else p for p in spec["rungs"]]
         print(json.dumps(promote(spec,a.dry_run),indent=2))
