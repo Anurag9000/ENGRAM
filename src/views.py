@@ -160,6 +160,12 @@ class ViewExtractor:
         cache={}
         return tuple(self.eval(v["expression"],x,cache).value for v in self.views)
 
+    def extract_subset(self,x,indices):
+        ids=set(indices)
+        if not ids or any(not isinstance(i,int) or not 0<=i<len(self.views) for i in ids):raise ValueError("Invalid selected view indices")
+        cache={}
+        return tuple(self.eval(v["expression"],x,cache).value if i in ids else None for i,v in enumerate(self.views))
+
     def source(self,s,x,cache):
         import json
         key=json.dumps(s,sort_keys=True)

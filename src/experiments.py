@@ -34,6 +34,7 @@ from .variational import VariationalDP
 from .streaming_vi import StreamingVI
 from .temporal_bayes import FranchiseHMM
 from .bayesian_views import BayesianViews
+from .adaptive_view_selection import AdaptiveViewEngram
 from .views import ViewExtractor,validate_views,output_kind
 from .registry import resolve
 from .utils import atomic_json,fingerprint,array_hash,seed_all,environment
@@ -96,6 +97,10 @@ def validate(cfg):
         if cfg["transforms"]: raise ValueError("Use view expressions instead of vector transforms")
         validate_views(cfg["views"],cfg["model"]["id"])
         ViewEngram(cfg["views"],**cfg["cluster"])
+    elif cfg["cluster"]["mode"]=="adaptive_view_selection":
+        if cfg["transforms"] or cfg.get("cache",{}).get("enabled",False):raise ValueError("Adaptive acquisition requires uncached view expressions")
+        validate_views(cfg["views"],cfg["model"]["id"])
+        AdaptiveViewEngram(cfg["views"],**cfg["cluster"])
     else:
         if cfg.get("views"): raise ValueError("Views require view_medoid")
         if cfg["cluster"]["mode"] in OnlineControl.MODES: OnlineControl(**cfg["cluster"])
@@ -132,6 +137,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"]=="bayesian_multiview_dp":return BayesianViews(cfg["views"],**cfg["cluster"])
     if cfg["cluster"]["mode"] in FranchiseHMM.MODES:return FranchiseHMM(**cfg["cluster"])
     if cfg["cluster"]["mode"]=="view_medoid": return ViewEngram(cfg["views"],**cfg["cluster"])
+    if cfg["cluster"]["mode"]=="adaptive_view_selection":return AdaptiveViewEngram(cfg["views"],**cfg["cluster"])
     if cfg["cluster"]["mode"] in OnlineControl.MODES: return OnlineControl(**cfg["cluster"])
     if cfg["cluster"]["mode"] in FullDP.MODES: return FullDP(**cfg["cluster"])
     if cfg["cluster"]["mode"] in DensityStream.MODES: return DensityStream(**cfg["cluster"])
@@ -165,6 +171,7 @@ def restore_learner(state):
     if mode=="bayesian_multiview_dp":return BayesianViews.restore(state)
     if mode in FranchiseHMM.MODES:return FranchiseHMM.restore(state)
     if mode=="view_medoid": return ViewEngram.restore(state)
+    if mode=="adaptive_view_selection":return AdaptiveViewEngram.restore(state)
     if mode in OnlineControl.MODES: return OnlineControl.restore(state)
     if mode in FullDP.MODES: return FullDP.restore(state)
     if mode in DensityStream.MODES: return DensityStream.restore(state)
@@ -231,8 +238,12 @@ def feature_fn(cfg):
         def extract(x): return encoder.extract(np.asarray(x)[None])[0]
         identity=encoder.weight_hash
     if cfg.get("views"):
-        fn=ViewExtractor(encoder,cfg["views"],model_kind=cfg["model"]["id"]).extract
-        return cached_feature_fn(cfg,fn,identity,True),identity
+        extractor=ViewExtractor(encoder,cfg["views"],model_kind=cfg["model"]["id"])
+        if cfg["cluster"]["mode"]=="adaptive_view_selection":
+            def fn(x):return extractor.extract(x)
+            fn.subset=extractor.extract_subset
+            return fn,identity
+        return cached_feature_fn(cfg,extractor.extract,identity,True),identity
     def apply(z):
         for step in cfg["transforms"]:
             z=resolve(step["id"],"transform").function(z,**step.get("params",{}))
@@ -345,7 +356,7 @@ def run(cfg,resume=None,stop_after=None):
     try:
         for t,idx in enumerate(splits["stream"][start:end],start):
             ts=time.perf_counter()
-            z=transform(x[idx])
+            z=(transform.subset(x[idx],learner.selected_indices()) if isinstance(learner,AdaptiveViewEngram) else transform(x[idx]))
             prediction=learner.predict(z)
             event=learner.observe(z,prediction)
             events.append({"t":t,"sample_id":int(idx),"prediction":prediction["id"],"new":prediction["new"],
@@ -401,6 +412,11 @@ def run(cfg,resume=None,stop_after=None):
         if cfg.get("eval",{}).get("extended_metrics",False):
             summary["development"]["intrinsic"]=probe_intrinsic(learner,dx,seed=cfg["seed"])
             summary["development"]["calibration_diagnostics"]=calibration_diagnostics(learner,dx,y[dev],readout,cfg["eval"].get("soft",False))
+        if isinstance(learner,AdaptiveViewEngram):
+            summary["acquisition"]={"view_ids":[v["id"] for v in learner.params["views"]],
+                "stream_counts":learner.acquired.tolist(),"quality":learner.quality.tolist(),
+                "declared_total_cost":float(learner.acquired@learner.costs),
+                "note":"Training acquisitions only; evaluator extracts all views independently."}
         if isinstance(learner,IndexedEngram):
             details=[json.loads(event["structural_detail"]) for event in events]
             queried=[v for v in details if "retrieved" in v];audits=[v["audit_match"] for v in details if "audit_match" in v]

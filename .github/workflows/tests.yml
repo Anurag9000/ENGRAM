@@ -89,3 +89,5 @@ jobs:
       - run: python run.py train --config configs/optics_stream.json
 
       - run: python run.py train --config configs/clustree.json
+
+      - run: python run.py train --config configs/adaptive_view_selection.json

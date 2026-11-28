@@ -62,7 +62,7 @@ def intrinsic(x,labels,max_samples=1000,seed=42):
     return out
 
 def probe_intrinsic(model,x,max_samples=1000,seed=42):
-    if getattr(model,"params",{}).get("mode") in ("view_medoid","bayesian_multiview_dp"):return {"status":"not_applicable","reason":"Heterogeneous view geometry"}
+    if getattr(model,"params",{}).get("mode") in ("view_medoid","bayesian_multiview_dp","adaptive_view_selection"):return {"status":"not_applicable","reason":"Heterogeneous view geometry"}
     try:a=np.asarray(x,float)
     except (ValueError,TypeError):return {"status":"not_applicable","reason":"Non-vector representation"}
     if a.ndim!=2:return {"status":"not_applicable","reason":"Non-vector representation"}

@@ -214,3 +214,5 @@ These sample ordered offline paths using retrospective slice expansion and fail 
 These use finite rolling graph state and explicit incremental update/maintenance contracts.
 
 - `configs/clustree.json`: bounded anytime CF tree; deterministic visit budgets, buffered insertions and idle refinement (not wall-clock original scheduler).
+
+- `configs/adaptive_view_selection.json`: causal anchor plus cost-budgeted optional view acquisition; unselected stream expressions are not evaluated. Relative acquisition costs are declared; evaluator extraction is independent. Periodic exploration and past anchor-agreement margins guide selection, with masked per-component banks and no label feedback.
