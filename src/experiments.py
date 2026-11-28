@@ -24,6 +24,9 @@ from .native_stream import NativeStream
 from .deletion_dp import DeletionDP
 from .adaptive_density import AdaptiveDensity
 from .growing_som import GrowingSOM
+from .d_stream import DStream
+from .streamkmpp import StreamKMPlusPlus
+from .online_hierarchy import OnlineHierarchy
 from .variational import VariationalDP
 from .temporal_bayes import FranchiseHMM
 from .bayesian_views import BayesianViews
@@ -111,6 +114,9 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in DeletionDP.MODES: DeletionDP(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in AdaptiveDensity.MODES: AdaptiveDensity(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in GrowingSOM.MODES: GrowingSOM(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in DStream.MODES: DStream(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in StreamKMPlusPlus.MODES: StreamKMPlusPlus(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in OnlineHierarchy.MODES: OnlineHierarchy(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -137,6 +143,9 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in DeletionDP.MODES:return DeletionDP(**cfg["cluster"])
     if cfg["cluster"]["mode"] in AdaptiveDensity.MODES:return AdaptiveDensity(**cfg["cluster"])
     if cfg["cluster"]["mode"] in GrowingSOM.MODES:return GrowingSOM(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in DStream.MODES:return DStream(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in StreamKMPlusPlus.MODES:return StreamKMPlusPlus(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in OnlineHierarchy.MODES:return OnlineHierarchy(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -163,6 +172,9 @@ def restore_learner(state):
     if mode in DeletionDP.MODES:return DeletionDP.restore(state)
     if mode in AdaptiveDensity.MODES:return AdaptiveDensity.restore(state)
     if mode in GrowingSOM.MODES:return GrowingSOM.restore(state)
+    if mode in DStream.MODES:return DStream.restore(state)
+    if mode in StreamKMPlusPlus.MODES:return StreamKMPlusPlus.restore(state)
+    if mode in OnlineHierarchy.MODES:return OnlineHierarchy.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):

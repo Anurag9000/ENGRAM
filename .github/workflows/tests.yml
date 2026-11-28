@@ -79,3 +79,6 @@ jobs:
       - run: python run.py train --config configs/adaptive_density.json
       - run: python run.py train --config configs/growing_som.json
       - run: python run.py regime --config configs/manifold_regime.json
+      - run: python run.py train --config configs/d_stream.json
+      - run: python run.py train --config configs/streamkmpp.json
+      - run: python run.py train --config configs/online_hierarchy.json

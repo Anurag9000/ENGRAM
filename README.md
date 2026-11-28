@@ -182,3 +182,9 @@ Checkpoint-continuation search: `python run.py successive-halving --config confi
     python run.py regime --config configs/manifold_regime.json
 
 See METHODS.md for the exact scoped mathematical definitions and limitations.
+
+    python run.py train --config configs/d_stream.json
+    python run.py train --config configs/streamkmpp.json
+    python run.py train --config configs/online_hierarchy.json
+
+These finite-domain, coreset-tree and persistent CF controls have explicit scope notes in METHODS.md.

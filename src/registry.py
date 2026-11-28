@@ -785,3 +785,13 @@ replace_planned("repr.manifold","representation",("empirical_set",),"manifold",m
                 note="Connected finite sample metric-space geometry; deduplicated kNN geodesic matrix")
 register("dist.manifold_geodesic_profile","distance",("manifold",)*2,"scalar",geodesic_profile_distance,
          note="W1 of off-diagonal geodesic distances, not a complete metric-space invariant")
+
+from .d_stream import DStream
+from .streamkmpp import StreamKMPlusPlus
+from .online_hierarchy import OnlineHierarchy
+for cls,note in ((DStream,"Finite-domain density-only D-Stream with sporadic-grid rule"),
+                 (StreamKMPlusPlus,"Weighted coreset-tree merge/reduce and fixed-K macro extraction"),
+                 (OnlineHierarchy,"Persistent binary CF tree with leaf novelty and exact aggregation")):
+    for name in cls.MODES:
+        METHODS.pop("cluster."+name,None)
+        register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note=note)
