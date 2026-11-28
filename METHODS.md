@@ -300,3 +300,7 @@ Added optional River ADWIN and KSWIN adapters retaining upstream drift-alarm and
 ## Dirichlet-process mixture of factor analyzers
 
 Added bounded offline partially collapsed Gibbs inference for a DP mixture of Gaussian factor analyzers. The emission uses a component-specific intercept/loading matrix and independent coordinate residual variances with conjugate regression NIG priors; per-observation factors have standard normal priors. Label moves integrate out regression parameters conditional on latent factors, followed by conditional parameter and factor draws. Fixed factor rank is not semantic K. The final draw is not a MAP or mixing certificate; latent factors are rotation-nonidentifiable. `offline --algorithm dp_factor_model` exposes the partition. This is distinct from fixed-K EM factor/PPCA controls and is not a causal streaming DP factor learner.
+
+## Registry scope and live audit
+
+`coverage` now includes the exact sorted planned identifiers, mode counts and known missing optional-module requirements. `list` rows expose callable presence, optional modules and a module-presence status. This does not certify ABI compatibility, pretrained weights, device availability, complete runner integration or scientific correctness. Reconciled exact offline aliases for HDBSCAN, fixed-index-window HDP Gibbs, anchored Bayesian split/merge and aligned-vector consensus. Broad planned methods are not cleared merely because a related approximation or vector-domain variant exists.

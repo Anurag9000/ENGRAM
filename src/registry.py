@@ -67,8 +67,10 @@ def resolve(id,family=None):
 
 def rows(family=None):
     return [{"id":m.id,"family":m.family,"inputs":m.inputs,"output":m.output,
-             "status":m.status,"mode":m.mode,"note":m.note} for m in METHODS.values()
-            if not family or m.family==family]
+             "status":m.status,"mode":m.mode,"note":m.note,
+             "callable":m.function is not None,"availability":availability(m.id),
+             "optional_modules":OPTIONAL_MODULES.get(m.id,[])}
+            for m in METHODS.values() if not family or m.family==family]
 
 # Extended standalone numerical methods; registration is not evidence of validation.
 from . import extended_statistics as es,extended_distances as ed
@@ -377,6 +379,9 @@ def coverage():
         total[method.status]+=1;families[method.family][method.status]+=1
     return {"total_identifiers":len(METHODS),"statuses":dict(total),
             "by_family":{k:dict(v) for k,v in sorted(families.items())},
+            "by_mode":dict(Counter(m.mode for m in METHODS.values())),
+            "planned_ids":sorted(m.id for m in METHODS.values() if m.status=="planned"),
+            "missing_optional_dependencies":sorted(m.id for m in METHODS.values() if availability(m.id)=="missing_dependency"),
             "note":"Identifiers include aliases, variants and standalone helpers. Implemented_unverified is not scientific validation or end-to-end coverage."}
 
 from .stream_grid import GridStream
@@ -621,3 +626,52 @@ replace_planned("temporal.graph_change","temporal",("vector_stream",),"evidence"
 from .factor_partition import dp_factor_model
 replace_planned("cluster.dp_factor_model","cluster",("empirical_set",),"partition",dp_factor_model,note="Offline partially collapsed DP Gaussian factor-analyzer mixture; fixed factor rank, unknown occupied components")
 register("offline.dp_factor_model","cluster",("empirical_set",),"partition",dp_factor_model,mode="offline")
+
+# Reconcile exact, already implemented scopes without equating broader
+# approximate streaming/image variants to their original algorithms.
+from .clustering import offline as offline_dispatch
+for alias,target in (("hdbscan","hdbscan"),("hdp","hdp_window_gibbs"),("bayesian_split_merge","dp_split_merge_offline")):
+    id="cluster."+alias
+    if id not in METHODS or METHODS[id].status=="planned":
+        METHODS.pop(id,None)
+        register(id,"cluster",("empirical_set",),"partition",partial(offline_dispatch,target),mode="offline",
+                 note="Alias for offline."+target+"; fixed index-window HDP and anchored split/merge conventions apply where relevant")
+if METHODS["cluster.consensus"].status=="planned":
+    METHODS.pop("cluster.consensus")
+    register("cluster.consensus","cluster",("aligned_vector_views",),"partition",MULTIVIEW["consensus_clustering"],mode="offline",note="Alias for aligned-vector consensus comparator")
+# Explicit module requirements. This is a module-presence check, not an
+# import/ABI/device/checkpoint or mathematical correctness certificate.
+OPTIONAL_MODULES={}
+def _optional(module,*ids):
+    for id in ids:
+        if id in METHODS:OPTIONAL_MODULES.setdefault(id,[]).append(module)
+_optional("ot",*("dist."+n for n in ("sinkhorn","sinkhorn_cost_debiased","gromov_wasserstein","fused_gromov_wasserstein","partial_ot","unbalanced_ot")))
+_optional("persim","dist.persistence_bottleneck","dist.persistence_wasserstein")
+_optional("networkx","dist.graph_edit","offline.louvain","offline.greedy_modularity")
+_optional("igraph","offline.leiden")
+_optional("leidenalg","offline.leiden")
+_optional("tensorly","matrix.tensor_cp","repr.cp_tensor")
+_optional("pywt","stat.wavelet_energy","stat.wavelet_coherence")
+_optional("statsmodels","stat.adf","stat.kpss")
+_optional("arch","stat.phillips_perron")
+_optional("diptest","stat.hartigan_dip")
+_optional("datasketches","stat.quantile_sketch_kll","stat.tdigest")
+_optional("umap","repr.umap","offline.umap_clustering")
+_optional("river","temporal.adwin","temporal.kswin")
+_optional("torch",*("offline."+n for n in ("dec","idec","deepcluster_vectors","swav_vectors","iic_vectors","scan_vectors","vade_vectors")))
+_optional("torch",*("model."+n for n in GEN_MODES+("resnet_ssl","vit_ssl")))
+_optional("torchvision","model.resnet_ssl","model.vit_ssl")
+_optional("torch",*(m.id for m in METHODS.values() if m.family=="observable" and m.status!="planned" and m.id not in ("obs.raw_texture","obs.raw_wavelet","obs.raw_edge","obs.raw_histogram","obs.nngp")))
+def availability(id):
+    from importlib.util import find_spec
+    m=METHODS[id]
+    if m.status=="planned":return "planned"
+    if any(find_spec(module) is None for module in OPTIONAL_MODULES.get(id,[])):return "missing_dependency"
+    if id in ("offline.hdbscan","cluster.hdbscan"):
+        from importlib.metadata import version
+        try:
+            v=version("scikit-learn").split(".")
+            builtin=tuple(int(x) for x in v[:2])>=(1,3)
+        except (ValueError,IndexError):builtin=False
+        if not builtin and find_spec("hdbscan") is None:return "missing_dependency"
+    return "module_requirements_present"
