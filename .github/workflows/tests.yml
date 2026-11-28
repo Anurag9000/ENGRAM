@@ -47,3 +47,5 @@ jobs:
       - run: python run.py offline --config configs/smoke.json --algorithm mixture_ppca --params '{"k":5,"rank":2,"iterations":15}'
       - run: python run.py coverage
       - run: python run.py train --config configs/grid_stream.json
+      - run: python run.py train --config configs/recency_dp.json
+      - run: python run.py train --config configs/memory_policy.json

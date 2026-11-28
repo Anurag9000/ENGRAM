@@ -26,7 +26,9 @@ class GridStream:
                          maintenance=maintenance,max_cells=max_cells,max_state_bytes=max_state_bytes)
         self.cells={};self.groups={};self.time=0;self.dimension=None;self.next_id=0;self.next_group=0;self.rejected=0
     @property
-    def components(self):return list(self.cells.values())
+    def components(self):
+        if self.params["mode"]=="d_stream_sparse_micro":return list(self.cells.values())
+        return sorted(set(self.groups.values()))
     def nbytes(self):return 128+sum(c.nbytes() for c in self.cells.values())+48*len(self.groups)
     def key(self,x):
         z=vector(x)
@@ -51,7 +53,8 @@ class GridStream:
     def _maintain(self):
         p=self.params
         retired=[c.id for c in self.cells.values() if self.mass(c,self.time)<p["sparse"]]
-        self.cells={k:c for k,c in self.cells.items() if c.id not in set(retired)}
+        removed=set(retired)
+        self.cells={k:c for k,c in self.cells.items() if c.id not in removed}
         if p["mode"]=="d_stream_sparse_micro":return retired
         dense={k for k,c in self.cells.items() if self.mass(c,self.time)>=p["dense"]}
         seen=set();groups={};used=set()

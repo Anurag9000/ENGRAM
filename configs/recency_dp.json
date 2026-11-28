@@ -1,0 +1,39 @@
+{
+  "name": "recency_dp",
+  "seed": 42,
+  "device": "cpu",
+  "data": {
+    "dataset": "synthetic",
+    "n": 600,
+    "d": 8,
+    "classes": 5,
+    "partition_seed": 11,
+    "stream_n": 400,
+    "development_n": 100,
+    "calibration_n": 100
+  },
+  "stream": {
+    "kind": "emergence_overlap",
+    "checkpoint_every": 100
+  },
+  "model": {
+    "id": "identity"
+  },
+  "transforms": [
+    {
+      "id": "transform.identity",
+      "params": {}
+    }
+  ],
+  "cluster": {
+    "mode": "recency_dp_gaussian",
+    "alpha": 2,
+    "decay": 0.01,
+    "decay_emission": true,
+    "b0": 0.1
+  },
+  "eval": {
+    "soft": false
+  },
+  "output": "runs"
+}

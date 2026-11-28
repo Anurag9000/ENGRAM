@@ -382,3 +382,9 @@ def coverage():
 from .stream_grid import GridStream
 for name in GridStream.MODES:
     register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="Sparse fading grid variant; fixed thresholds, not original D-Stream")
+
+from .recency_mixture import RecencyMixture
+from .memory import select_bank
+register("cluster.recency_dp_gaussian","cluster",("vector",),"assignment",mode="online",note="Fading allocation power-likelihood approximation; not exact dependent DP")
+for id,policy in (("kcenter_coreset","kcenter"),("density_sampling","density"),("boundary_sampling","boundary")):
+    replace_planned("memory."+id,"memory",("candidate_vectors",),"exemplars",partial(select_bank,policy=policy),note="Bounded candidate-bank heuristic, integrated vector Engram")

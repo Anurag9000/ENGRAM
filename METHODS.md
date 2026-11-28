@@ -154,3 +154,7 @@ Recursive generation now filters incompatible expression types before consuming 
 ## Sparse density-grid streaming
 
 Added D-Stream-inspired sparse fading grid cells with fixed density thresholds, periodic pruning and optional macro connectivity of face-adjacent dense cells. Transitional cells attach without bridging dense groups. Macro IDs reuse previous IDs by member overlap where possible; micro and macro assignments are distinct modes. Fixed thresholds and finite sparse storage do not reproduce the original adaptive density/sporadic-grid rules. The main smoke configuration evaluates micro IDs. Fixed the coverage CLI's local-variable shadowing and added CLI regression tests.
+
+## Recency Bayesian allocation and vector memory policies
+
+Added `recency_dp_gaussian` with exponentially fading allocation support and optional power-likelihood discounted emission sufficient statistics. Lifetime counts remain separate. With zero decay this reduces to the existing hard-path diagonal DP-GMM allocation; the nonzero-decay model is an explicit approximation, not exact dependent-DP inference. Added reservoir, central, boundary, density and farthest-first candidate-bank policies to vector Engram, preserving the default central-diverse policy. These policies act only on retained exemplars plus the incoming observation; no claim of whole-history optimal coresets. Density and boundary selection may bias coverage. The sparse-grid macro component count now reports macro groups, not cells.

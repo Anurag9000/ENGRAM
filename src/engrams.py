@@ -5,7 +5,7 @@ from scipy.special import logsumexp
 from .statistics import Moments
 from .utils import vector,unit
 from .mixtures import nig_predictive,vmf_predictive
-from .memory import retain
+from .memory import select_bank
 
 @dataclass
 class Component:
@@ -24,7 +24,8 @@ class Engram:
     def __init__(self, mode="dp_means", penalty=.5, alpha=1., kappa=20.,
                  exemplar_weight=.15, exemplars=5, max_state_bytes=268435456,
                  max_components=None, m0=0., kappa0=1., a0=2., b0=1.,
-                 frozen_after=None, discount=.25, allocation="map", seed=42):
+                 frozen_after=None, discount=.25, allocation="map", seed=42,
+                 memory_policy="central_diverse"):
         if mode not in self.MODES or penalty<0 or alpha<=0 or kappa<0 or min(kappa0,a0,b0)<=0:
             raise ValueError("Invalid clustering model or prior")
         if not 0<=discount<1 or allocation not in ("map","sample"):
@@ -33,9 +34,10 @@ class Engram:
             raise ValueError("Invalid memory/weight")
         if max_components is not None and max_components<1:
             raise ValueError("Invalid component cap")
+        if memory_policy not in ("central_diverse","reservoir","boundary","density","kcenter","central"):raise ValueError("Unknown memory policy")
         self.params=dict(mode=mode,penalty=penalty,alpha=alpha,kappa=kappa,
             exemplar_weight=exemplar_weight,exemplars=exemplars,max_state_bytes=max_state_bytes,
-            max_components=max_components,m0=m0,kappa0=kappa0,a0=a0,b0=b0,frozen_after=frozen_after,discount=discount,allocation=allocation,seed=seed)
+            max_components=max_components,m0=m0,kappa0=kappa0,a0=a0,b0=b0,frozen_after=frozen_after,discount=discount,allocation=allocation,seed=seed,memory_policy=memory_policy)
         self.components=[]
         self.time=0
         self.next_id=0
@@ -115,7 +117,7 @@ class Engram:
             kind="reinforce"
         c.stats.add(x)
         c.last_seen=self.time
-        proposed=retain(c.examples,x,c.stats.mean,p["exemplars"])
+        proposed=select_bank(c.examples,x,c.stats.mean,p["exemplars"],p["memory_policy"],p["seed"]+c.id,c.stats.n)
         delta=sum(e.nbytes for e in proposed)-sum(e.nbytes for e in c.examples)
         if self.nbytes()+delta<=p["max_state_bytes"]:
             c.examples=proposed
