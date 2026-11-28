@@ -76,6 +76,41 @@ class DINO:
                 part={"q":0,"k":1,"v":2}[spec.get("part","q")]
                 a=a.chunk(3,dim=-1)[part]
             return a[0].cpu().numpy(),"vit_tokens"
+        if source in ("activation_gradient","preactivation_gradient","gradient_times_activation",
+                      "hessian_trace","hessian_spectrum","jacobian_frobenius","integrated_gradients","perturbation_response"):
+            from .objectives import consistency
+            from . import neural_geometry as ng
+            from .representations import countsketch
+            # Fixed detached augmented reference; derivative is with respect to
+            # the original observation only, unlike symmetric consistency probes.
+            with torch.no_grad():
+                target=self.model.forward_features(x.flip(-1))["x_norm_clstoken"].detach()
+            f=lambda z:self.model.forward_features(z)["x_norm_clstoken"]
+            loss=lambda z:consistency(f(z),target).sum()
+            if source in ("activation_gradient","preactivation_gradient","gradient_times_activation"):
+                a,g=ng.activation_gradient(self.model,f,x,spec["module"],
+                                            lambda out:consistency(out,target).sum(),pre=source=="preactivation_gradient")
+                if a.ndim!=3 or a.shape[0]!=1:raise ValueError("Expected token-valued module")
+                out=a*g if source=="gradient_times_activation" else g
+                return out[0].cpu().numpy(),"vit_tokens"
+            if source=="hessian_trace":
+                out=ng.hessian_trace(loss,x,spec.get("probes",8),spec.get("seed",42)).reshape(1)
+            elif source=="hessian_spectrum":
+                nodes,weights=ng.hessian_spectrum(loss,x,spec.get("steps",8),spec.get("seed",42))
+                # Fixed-size weighted moments of the quadrature spectral measure.
+                out=torch.stack([(weights*nodes.pow(i)).sum() for i in range(1,spec.get("moments",4)+1)])
+            elif source=="jacobian_frobenius":
+                out=ng.jacobian_frobenius2(f,x,spec.get("probes",8),spec.get("seed",42)).reshape(1)
+            elif source=="integrated_gradients":
+                out=ng.integrated_gradients(loss,x,steps=spec.get("steps",16)).flatten()
+            else:
+                scale=spec.get("scale",.01)
+                if scale<=0:raise ValueError("Positive perturbation scale")
+                with torch.no_grad():
+                    out=(f(x+scale*ng._rademacher(x,spec.get("seed",42)))-f(x)).flatten()
+            arr=out.detach().cpu().float().numpy()
+            if "sketch" in spec:arr=countsketch(arr,spec["sketch"],spec.get("seed",0))
+            return arr,""
         if source in ("consistency_loss","input_gradient","parameter_gradient"):
             from .objectives import consistency
             from .representations import countsketch

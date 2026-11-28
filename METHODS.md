@@ -58,3 +58,7 @@ Added robust location/scale, L-moments and cumulants, tail estimators, inequalit
 ## Sequential evidence and paired views
 
 Added bounded Student-t BOCPD, adjacent-window MOSUM/KS/kernel/energy/regularized Hotelling scores and simple Gaussian SPRT/Shiryaev/Shiryaev–Roberts evidence. `detect` independently calibrates the maximum score over a fixed null horizon and tests first alarms on separate synthetic paths. BOCPD truncates run-length mass; these are not universally calibrated thresholds. Fixed-window KS is not exact KSWIN. Paired operators use matching row alignment, with explicit column selection and fixed-bin discretization; higher-arity expression generation is capped. These detectors are a separate evaluation path, not yet a mandatory birth gate.
+
+## Neural derivative extension
+
+Added frozen activation/preactivation gradients, gradient-times-activation, input-space Hutchinson Hessian trace and Jacobian Frobenius estimates, single-probe Lanczos spectral moments, integrated gradients and seeded perturbation responses as DINO view sources. Their objective is flip consistency against a detached reference. Generic tiny exact categorical input-coordinate Fisher and empirical gradient second moment are separate helpers. These are not full parameter Fisher/NTK or full-network Hessian matrices. Actual DINO/GPU execution and estimator convergence remain unverified. A separate small CPU PyTorch workflow exercises analytic toy functions; no weights downloaded in that test.

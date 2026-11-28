@@ -194,3 +194,13 @@ for name in ("bocpd","mosum","kernel_change","energy_change","hotelling","sprt",
     cls=seq.BOCPD if name=="bocpd" else partial(seq.GaussianLR,method=name) if name in ("sprt","shiryaev","shiryaev_roberts") else partial(seq.WindowEvidence,method=name)
     replace_planned("temporal."+name,"temporal",("scalar_stream",),"evidence",cls,note="Causal evidence score; independent finite-horizon threshold calibration")
 register("temporal.kswin_fixed","temporal",("scalar_stream",),"evidence",partial(seq.WindowEvidence,method="kswin_fixed"),note="Adjacent fixed windows, not exact KSWIN")
+
+from . import neural_geometry as ng
+for name in ("hessian_trace","hessian_spectrum","integrated_gradients","activation_gradient"):
+    replace_planned("obs."+name,"observable",("model","input"),"tensor",getattr(ng,name),note="Standalone derivative helper; DINO view adapter also available")
+replace_planned("obs.preactivation_gradient","observable",("model","input"),"tensor",partial(ng.activation_gradient,pre=True))
+replace_planned("obs.gradient_times_activation","observable",("model","input"),"tensor",lambda a,g:a*g,note="DINO view adapter; standalone multiplication")
+replace_planned("obs.model_fisher","observable",("logits_function","input"),"matrix",ng.model_fisher,note="Exact categorical Fisher on capped input coordinates; not general parameter Fisher")
+replace_planned("obs.empirical_gradient_second_moment","observable",("gradient_rows",),"matrix",ng.empirical_gradient_second_moment)
+replace_planned("obs.perturbation_response","observable",("model","input"),"tensor",None,note="DINO view adapter")
+register("obs.jacobian_frobenius","observable",("model","input"),"tensor",ng.jacobian_frobenius2)

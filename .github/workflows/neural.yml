@@ -1,0 +1,17 @@
+name: Tiny neural derivative checks
+on:
+  push:
+    branches: [main]
+    paths: ['src/neural_geometry.py','src/models.py','tests/test_neural_geometry.py','.github/workflows/neural.yml']
+  workflow_dispatch:
+jobs:
+  neural:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m unittest discover -s tests -p test_neural_geometry.py -v

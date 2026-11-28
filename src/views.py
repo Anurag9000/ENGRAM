@@ -35,14 +35,19 @@ def output_kind(spec,model):
             if model!="window": raise ValueError("Window source only for regime runner")
             return "empirical_set"
         if source not in ("embedding","raw_vector","raw_pixels","activation","preactivation","patch_tokens",
-            "cls_token","register_tokens","parameter_gradient","input_gradient","consistency_loss","attention","qkv"):
+            "cls_token","register_tokens","parameter_gradient","input_gradient","consistency_loss","attention","qkv",
+            "activation_gradient","preactivation_gradient","gradient_times_activation","hessian_trace","hessian_spectrum",
+            "jacobian_frobenius","integrated_gradients","perturbation_response"):
             raise ValueError("Unknown view source "+source)
         if model=="identity" and source not in ("embedding","raw_vector"):
             raise ValueError("Source requires image encoder")
         return {"embedding":"vector","raw_vector":"vector","raw_pixels":"empirical_set",
                 "activation":"empirical_set","preactivation":"empirical_set","patch_tokens":"empirical_set",
                 "cls_token":"vector","register_tokens":"empirical_set","parameter_gradient":"vector",
-                "input_gradient":"vector","consistency_loss":"vector","attention":"matrix","qkv":"empirical_set"}[source]
+                "input_gradient":"vector","consistency_loss":"vector","attention":"matrix","qkv":"empirical_set",
+                "activation_gradient":"empirical_set","preactivation_gradient":"empirical_set","gradient_times_activation":"empirical_set",
+                "hessian_trace":"vector","hessian_spectrum":"vector","jacobian_frobenius":"vector",
+                "integrated_gradients":"vector","perturbation_response":"vector"}[source]
     if "input" in spec:
         kind=output_kind(spec["input"],model)
         op=spec.get("op")
