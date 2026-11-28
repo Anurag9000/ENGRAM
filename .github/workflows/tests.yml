@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install numpy scipy scikit-learn
+      - run: pip install numpy scipy scikit-learn matplotlib
       - run: python run.py test
       - run: python run.py train --config configs/smoke.json
       - run: python run.py train --config configs/nonparametric.json

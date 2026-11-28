@@ -1,0 +1,228 @@
+{
+  "max_attempts": 5000,
+  "stages": [
+    {
+      "name": "core_geometry",
+      "base": "configs/smoke.json",
+      "axes": {
+        "cluster.mode": [
+          "dp_means",
+          "hybrid",
+          "dp_gmm",
+          "dp_vmf"
+        ],
+        "seed": [
+          42,
+          43,
+          44
+        ],
+        "stream.kind": [
+          "iid",
+          "class_blocks",
+          "emergence_overlap",
+          "recurrence",
+          "gradual",
+          "rare_bursts",
+          "prior_shift",
+          "support_disappearance"
+        ]
+      }
+    },
+    {
+      "name": "prototype_exemplar",
+      "base": "configs/smoke.json",
+      "axes": {
+        "cluster.mode": [
+          "hybrid"
+        ],
+        "cluster.exemplar_weight": [
+          0,
+          0.05,
+          0.1,
+          0.15,
+          0.25,
+          0.5,
+          1
+        ],
+        "cluster.exemplars": [
+          1,
+          3,
+          5,
+          10,
+          20
+        ],
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "adaptive_density",
+      "base": "configs/adaptive_density.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "growing_som",
+      "base": "configs/growing_som.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "d_stream",
+      "base": "configs/d_stream.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "streamkmpp",
+      "base": "configs/streamkmpp.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "online_hierarchy",
+      "base": "configs/online_hierarchy.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "streaming_variational",
+      "base": "configs/streaming_variational.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "truncation_free_variational",
+      "base": "configs/truncation_free_variational.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "incremental_community",
+      "base": "configs/incremental_community.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "spectral_online",
+      "base": "configs/spectral_online.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "optics_stream",
+      "base": "configs/optics_stream.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "clustree",
+      "base": "configs/clustree.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "adaptive_view_selection",
+      "base": "configs/adaptive_view_selection.json",
+      "axes": {
+        "seed": [
+          42,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "name": "temporal_slice",
+      "base": "configs/temporal_slice_smoke.json",
+      "command": "offline",
+      "algorithms": [
+        "hdp_hmm",
+        "sticky_hdp_hmm",
+        "infinite_hsmm"
+      ],
+      "parameters": [
+        {
+          "sweeps": 2,
+          "alpha": 8,
+          "gamma": 0.3
+        }
+      ]
+    },
+    {
+      "name": "image_cluster",
+      "base": "configs/deep_image_smoke.json",
+      "command": "deep-image",
+      "algorithms": [
+        "deepcluster",
+        "swav",
+        "iic",
+        "scan",
+        "vade"
+      ]
+    },
+    {
+      "name": "window_manifold",
+      "base": "configs/manifold_regime.json",
+      "command": "regime"
+    }
+  ]
+}

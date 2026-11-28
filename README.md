@@ -220,3 +220,10 @@ These use finite rolling graph state and explicit incremental update/maintenance
 ### Additional visual benchmark
 
 Provision the CORe50 RGB dataset locally at data/core50_128x128 (https://vlomonaco.github.io/core50/), then inspect configs/core50_session.json and use the central train command. Development and calibration use distinct complete training sessions; official held-out sessions are accessed only through locked evaluation. The configuration is an ENGRAM-specific session stream, not official scenario reproduction. No automatic CORe50 download is performed.
+
+### Finite persistent campaign ledger
+
+    python run.py plan-campaign --config configs/specification_campaign.json --out runs/campaign
+    python run.py execute-campaign --ledger runs/campaign --max-jobs 5
+
+The ledger explicitly counts nominal, scanned, unscanned, rejected, unavailable, syntactically deduplicated and queued jobs. Execution records isolated attempts, logs and completed/failed states; --retry starts a new attempt for a failed/interrupted job. The supplied campaign is a finite screening example, not exhaustive enumeration of all research possibilities, and has no final-test command.
