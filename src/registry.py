@@ -538,3 +538,12 @@ register("temporal.bounded_mean_e","temporal",("scalar_stream",),"evidence",tm.B
 replace_planned("temporal.confidence_sequence","temporal",("scalar_stream",),"evidence",tm.BoundedMeanCS,note="Hoeffding alpha-spending confidence sequence for bounded fixed conditional mean")
 replace_planned("temporal.state_space_detector","temporal",("vector_stream",),"evidence",tm.LinearGaussianInnovation,note="Specified Kalman filter innovation score")
 replace_planned("temporal.hmm_detector","temporal",("vector_stream",),"evidence",tm.GaussianHMMEvidence,note="Specified finite HMM predictive surprise, not learned unknown-K HMM")
+
+from .competitive_maps import CompetitiveMap
+for name in CompetitiveMap.MODES:
+    METHODS.pop("cluster."+name,None)
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="Causal bounded prototype map; growing grid variant distinct from published GSOM")
+from .graph_blocks import ALGORITHMS as BLOCKS
+for name,fn in BLOCKS.items():
+    METHODS.pop("cluster."+name,None)
+    register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Bounded transductive control; see METHODS.md for graph/likelihood conventions")

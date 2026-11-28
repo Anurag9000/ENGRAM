@@ -17,6 +17,7 @@ from .robust_dp import RobustDP
 from .coreset_stream import MergeReduce
 from .adaptive_encoder import AdaptiveEncoder
 from .competitive import Competitive
+from .competitive_maps import CompetitiveMap
 from .variational import VariationalDP
 from .temporal_bayes import FranchiseHMM
 from .bayesian_views import BayesianViews
@@ -90,6 +91,7 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in RobustDP.MODES: RobustDP(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in MergeReduce.MODES: MergeReduce(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in AdaptiveEncoder.MODES: AdaptiveEncoder(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in CompetitiveMap.MODES: CompetitiveMap(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -109,6 +111,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in RobustDP.MODES:return RobustDP(**cfg["cluster"])
     if cfg["cluster"]["mode"] in MergeReduce.MODES:return MergeReduce(**cfg["cluster"])
     if cfg["cluster"]["mode"] in AdaptiveEncoder.MODES:return AdaptiveEncoder(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in CompetitiveMap.MODES:return CompetitiveMap(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -128,6 +131,7 @@ def restore_learner(state):
     if mode in RobustDP.MODES:return RobustDP.restore(state)
     if mode in MergeReduce.MODES:return MergeReduce.restore(state)
     if mode in AdaptiveEncoder.MODES:return AdaptiveEncoder.restore(state)
+    if mode in CompetitiveMap.MODES:return CompetitiveMap.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):

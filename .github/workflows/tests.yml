@@ -65,3 +65,4 @@ jobs:
       - run: python run.py offline --config configs/smoke.json --algorithm diffusion_map_clustering --params '{"k":5,"dimension":4}'
       - run: python run.py train --config configs/extended_evaluation.json
       - run: python run.py detect --config configs/detector_kswin.json
+      - run: python run.py train --config configs/som.json

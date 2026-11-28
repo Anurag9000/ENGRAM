@@ -11,6 +11,8 @@ def offline(name,x,**params):
         "gmm":mixture.GaussianMixture,
         "bayesian_gmm":mixture.BayesianGaussianMixture,
     }
+    from .graph_blocks import ALGORITHMS as BLOCKS
+    if name in BLOCKS:return BLOCKS[name](x,**params)
     from .manifold_controls import ALGORITHMS as MANIFOLD
     if name in MANIFOLD:return MANIFOLD[name](x,**params)
     if name=="ridge_subspace":
