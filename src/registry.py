@@ -830,3 +830,7 @@ for cls in (EvolvingGraph,StreamingOPTICS):
         METHODS.pop("cluster."+name,None)
         register("cluster."+name,"cluster",("vector",),"assignment",mode="online",
                  note="Incremental bounded graph/core state; explicit community, spectral or OPTICS policy")
+
+from .clustree import ClusTree
+METHODS.pop("cluster.clustree",None)
+register("cluster.clustree","cluster",("vector",),"assignment",mode="online",note="Balanced fading CF tree with buffered interrupted insertions and bounded idle refinement; deterministic work budget, not wall-clock scheduler.")

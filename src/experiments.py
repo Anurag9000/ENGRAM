@@ -29,6 +29,7 @@ from .streamkmpp import StreamKMPlusPlus
 from .online_hierarchy import OnlineHierarchy
 from .evolving_graph import EvolvingGraph
 from .stream_optics import StreamingOPTICS
+from .clustree import ClusTree
 from .variational import VariationalDP
 from .streaming_vi import StreamingVI
 from .temporal_bayes import FranchiseHMM
@@ -123,6 +124,7 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in OnlineHierarchy.MODES: OnlineHierarchy(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in EvolvingGraph.MODES: EvolvingGraph(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in StreamingOPTICS.MODES: StreamingOPTICS(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in ClusTree.MODES: ClusTree(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -155,6 +157,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in OnlineHierarchy.MODES:return OnlineHierarchy(**cfg["cluster"])
     if cfg["cluster"]["mode"] in EvolvingGraph.MODES:return EvolvingGraph(**cfg["cluster"])
     if cfg["cluster"]["mode"] in StreamingOPTICS.MODES:return StreamingOPTICS(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in ClusTree.MODES:return ClusTree(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -187,6 +190,7 @@ def restore_learner(state):
     if mode in OnlineHierarchy.MODES:return OnlineHierarchy.restore(state)
     if mode in EvolvingGraph.MODES:return EvolvingGraph.restore(state)
     if mode in StreamingOPTICS.MODES:return StreamingOPTICS.restore(state)
+    if mode in ClusTree.MODES:return ClusTree.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):

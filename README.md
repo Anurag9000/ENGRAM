@@ -212,3 +212,5 @@ These sample ordered offline paths using retrospective slice expansion and fail 
     python run.py train --config configs/optics_stream.json
 
 These use finite rolling graph state and explicit incremental update/maintenance contracts.
+
+- `configs/clustree.json`: bounded anytime CF tree; deterministic visit budgets, buffered insertions and idle refinement (not wall-clock original scheduler).
