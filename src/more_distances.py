@@ -8,7 +8,8 @@ from .dependence import paired,svcca
 def general_f(a,b,f="kl"):
     a,b=probs(a,b)
     from .divergences import kl
-    from .extended_distances import chi_square,hellinger
+    from .extended_distances import chi_square
+    from .divergences import hellinger
     if f=="kl":return kl(a,b)
     if f=="pearson":return chi_square(a,b)
     if f=="hellinger":return 2*hellinger(a,b)**2

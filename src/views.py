@@ -193,6 +193,7 @@ class ViewExtractor:
         elif op=="summary":
             out=np.array([float(describe(a,name,axis=None)) for name in p.get("stats",["mean","std","rms","median"])])
         elif op=="scalar_sample": out=a.ravel()
+        # Flattening discards row alignment unless there is exactly one column.
         elif op=="covariance": out=covariance(a)
         elif op=="shrink_covariance": out=shrink_covariance(a,**p)
         elif op=="gram": out=gram(a)

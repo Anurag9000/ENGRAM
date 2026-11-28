@@ -326,3 +326,16 @@ from .bayesian_views import BayesianViews
 for name in FranchiseHMM.MODES:
     register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="Single trajectory franchise approximation; no backward latent resampling")
 register("cluster.bayesian_multiview_dp","cluster",("multiview_vectors",),"assignment",mode="online",note="Shared allocation, independent conjugate likelihoods")
+
+from . import information_geometry as ig
+replace_planned("stat.partial_information_decomposition","interaction",("discrete_matrix",)*3,"vector",ig.pid_imin,note="Discrete two-source I_min PID; natural logs")
+replace_planned("interaction.lancaster","interaction",("paired_matrix",)*3,"scalar",ig.lancaster)
+replace_planned("dist.conditional_mmd","distance",("empirical_set","empirical_set"),"scalar",ig.conditional_mmd,note="Matched categorical strata only")
+replace_planned("dist.fisher","distance",("empirical_set","empirical_set"),"scalar",ig.gaussian_fisher,note="Directed regularized fitted Gaussian Fisher divergence")
+replace_planned("dist.kernel_stein","statistic",("empirical_set",),"scalar",ig.gaussian_ksd,note="RBF KSD² for specified Gaussian target, not pairwise distance")
+for name in ("soft_dtw","derivative_dtw"):
+    replace_planned("dist."+name,"distance",("sequence","sequence"),"scalar",getattr(ig,name))
+register("dist.psd_distance","distance",("sequence","sequence"),"scalar",ig.cross_spectral_distance,note="Unpaired power spectra, not cross-spectrum")
+replace_planned("stat.recurrence_quantification","statistic",("empirical_set",),"vector",ig.recurrence_quantification)
+replace_planned("stat.wavelet_energy","statistic",("scalar_sample",),"vector",ig.wavelet_energy,note="Optional PyWavelets")
+replace_planned("stat.granger_predictability","interaction",("scalar_sample","scalar_sample"),"scalar",ig.granger_predictability,note="Descriptive lagged regression ratio")
