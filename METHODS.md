@@ -46,3 +46,7 @@ Registry states:
 The full plan and src/catalog.py document outstanding methods. Major remaining work includes advanced Bayesian inference (HDP/Pitman–Yor/dependent DP/SMC), exact named density stream algorithms, deep clustering and adaptive encoders, higher-order continuous estimators and conditional testing, full curvature/Fisher/kernel extraction, graph/topological and transport families, calibrated sequential evidence and adaptive multi-view fusion, resource/Pareto scheduling, further nonstationary datasets, exact resource measurement, and independent large-scale confirmatory experiments.
 
 No publication novelty, real-data accuracy, or continual-learning performance advantage is claimed.
+
+## Additional Bayesian controls
+
+Full-covariance NIW DP-GMM (dimension-capped), Pitman–Yor Gaussian mixture with weights n_k−discount and alpha+discount*K, spherical DP-means (cosine dissimilarity), and optional reproducible conditional sampling of allocations are implemented. These are sequential allocation approximations, not exact posterior inference or particle filtering. Full NIW covariance uses O(d²) state per component; default dimension cap is 64. The original diagonal model remains unchanged by default.

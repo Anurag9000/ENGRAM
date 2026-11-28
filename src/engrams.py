@@ -20,20 +20,22 @@ class Component:
                    sum(e.nbytes for e in self.examples)+128)
 
 class Engram:
-    MODES=("dp_means","hybrid","dp_gmm","dp_vmf")
+    MODES=("dp_means","hybrid","dp_gmm","dp_vmf","pitman_yor","spherical_dp_means")
     def __init__(self, mode="dp_means", penalty=.5, alpha=1., kappa=20.,
                  exemplar_weight=.15, exemplars=5, max_state_bytes=268435456,
                  max_components=None, m0=0., kappa0=1., a0=2., b0=1.,
-                 frozen_after=None):
+                 frozen_after=None, discount=.25, allocation="map", seed=42):
         if mode not in self.MODES or penalty<0 or alpha<=0 or kappa<0 or min(kappa0,a0,b0)<=0:
             raise ValueError("Invalid clustering model or prior")
-        if not 0<=exemplar_weight<=1 or exemplars<0 or max_state_bytes<=0:
+        if not 0<=discount<1 or allocation not in ("map","sample"):
+            raise ValueError("Invalid discount/allocation")
+        if not 0<=exemplar_weight<=1 or exemplars<0 or max_state_bytes<128:
             raise ValueError("Invalid memory/weight")
         if max_components is not None and max_components<1:
             raise ValueError("Invalid component cap")
         self.params=dict(mode=mode,penalty=penalty,alpha=alpha,kappa=kappa,
             exemplar_weight=exemplar_weight,exemplars=exemplars,max_state_bytes=max_state_bytes,
-            max_components=max_components,m0=m0,kappa0=kappa0,a0=a0,b0=b0,frozen_after=frozen_after)
+            max_components=max_components,m0=m0,kappa0=kappa0,a0=a0,b0=b0,frozen_after=frozen_after,discount=discount,allocation=allocation,seed=seed)
         self.components=[]
         self.time=0
         self.next_id=0
@@ -44,17 +46,20 @@ class Engram:
         x=vector(x)
         if self.dimension is not None and len(x)!=self.dimension:
             raise ValueError("Feature dimension changed")
-        return unit(x) if self.params["mode"]=="dp_vmf" else x
+        return unit(x) if self.params["mode"] in ("dp_vmf","spherical_dp_means") else x
 
     def nbytes(self):
         return 128+sum(c.nbytes() for c in self.components)
 
     def _score(self,x,c):
         p=self.params
-        if p["mode"]=="dp_gmm":
+        if p["mode"] in ("dp_gmm","pitman_yor"):
             return nig_predictive(x,c.stats,p["m0"],p["kappa0"],p["a0"],p["b0"])
         if p["mode"]=="dp_vmf":
             return vmf_predictive(x,c.stats,p["kappa"])
+        if p["mode"]=="spherical_dp_means":
+            norm=np.linalg.norm(c.stats.mean)
+            return float(1-np.clip(x@c.stats.mean/norm,-1,1)) if norm>0 else 1.
         d=float(np.sum((x-c.stats.mean)**2))
         if p["mode"]=="hybrid" and c.examples:
             w=p["exemplar_weight"]
@@ -67,13 +72,17 @@ class Engram:
         if not self.components:
             return {"id":None,"new":True,"score":None,"probabilities":None}
         scores=np.array([self._score(x,c) for c in self.components])
-        if p["mode"] in ("dp_gmm","dp_vmf"):
-            logw=scores+np.log([c.stats.n for c in self.components])
-            new=self._score(x,Component(-1,Moments.empty(len(x))))+np.log(p["alpha"])
+        if p["mode"] in ("dp_gmm","dp_vmf","pitman_yor"):
+            discount=p["discount"] if p["mode"]=="pitman_yor" else 0.
+            logw=scores+np.log([c.stats.n-discount for c in self.components])
+            new=self._score(x,Component(-1,Moments.empty(len(x))))+np.log(p["alpha"]+discount*len(self.components))
             allw=np.r_[logw,new] if allow_new else logw
             normal=logsumexp(allw)
             probs=np.exp(allw-normal)
-            best=int(np.argmax(allw))
+            if allow_new and p["allocation"]=="sample":
+                rng=np.random.default_rng(np.random.SeedSequence([p["seed"],self.time]))
+                best=int(rng.choice(len(probs),p=probs/probs.sum()))
+            else: best=int(np.argmax(allw))
             isnew=best==len(self.components)
             return {"id":None if isnew else self.components[best].id,"new":isnew,
                     "score":float(-allw[best]+normal),

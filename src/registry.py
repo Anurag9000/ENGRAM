@@ -146,3 +146,9 @@ for family,groups in PLANNED.items():
             if id not in METHODS:
                 register(id,family,(),"unknown",status="planned",mode="not_available",
                          note="Research target only; see RESEARCH_PLAN.md")
+
+for name in ("pitman_yor","spherical_dp_means","dp_gmm_full"):
+    METHODS.pop("cluster."+name,None)
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online")
+METHODS.pop("inference.pitman_yor_allocation",None)
+register("inference.pitman_yor_allocation","inference",("vector",),"assignment",mode="online",note="Sequential allocation in cluster.pitman_yor; MAP or conditional sample")
