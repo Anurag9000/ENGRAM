@@ -227,3 +227,9 @@ Provision the CORe50 RGB dataset locally at data/core50_128x128 (https://vlomona
     python run.py execute-campaign --ledger runs/campaign --max-jobs 5
 
 The ledger explicitly counts nominal, scanned, unscanned, rejected, unavailable, syntactically deduplicated and queued jobs. Execution records isolated attempts, logs and completed/failed states; --retry starts a new attempt for a failed/interrupted job. The supplied campaign is a finite screening example, not exhaustive enumeration of all research possibilities, and has no final-test command.
+
+### Cross-configuration protocol audit
+
+    python run.py audit-protocols --out runs/protocol_audit.json --strict
+
+Checks the available synthetic identity-model sample-stream configs for pure repeated predictions, numeric state budgets and exact checkpoint continuation on a declared short prefix. External model/data configs and separate runners are explicitly not exercised. The full-dependency CI records the audit results, separately from unit tests.

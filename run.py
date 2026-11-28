@@ -26,6 +26,7 @@ from src.generative_models import train_checkpoint
 from src.continuation_search import successive_halving
 from src.deep_image_experiment import run_deep_image
 from src.campaign import plan as plan_campaign,execute as execute_campaign
+from src.protocol_audit import audit_directory
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -65,6 +66,7 @@ def main():
     p=sub.add_parser("report"); p.add_argument("--group",default="runs");p.add_argument("--out")
     p=sub.add_parser("plan-campaign");p.add_argument("--config",required=True);p.add_argument("--out",required=True)
     p=sub.add_parser("execute-campaign");p.add_argument("--ledger",required=True);p.add_argument("--max-jobs",type=int);p.add_argument("--retry",action="store_true")
+    p=sub.add_parser("audit-protocols");p.add_argument("--configs",default="configs");p.add_argument("--out");p.add_argument("--prefix",type=int,default=12);p.add_argument("--suffix",type=int,default=6);p.add_argument("--strict",action="store_true")
     sub.add_parser("test")
     a=parser.parse_args()
     if a.command=="list": print(json.dumps([r for r in rows(a.family) if not a.status or r["status"]==a.status],indent=2))
@@ -72,6 +74,9 @@ def main():
     elif a.command=="test":
         result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover("tests"))
         return 0 if result.wasSuccessful() else 1
+    elif a.command=="audit-protocols":
+        result=audit_directory(a.configs,a.out,a.prefix,a.suffix);print(json.dumps(result,indent=2))
+        if a.strict and result["counts"].get("failed"):return 1
     elif a.command=="plan-campaign": print(json.dumps(plan_campaign(config(a.config),a.out),indent=2))
     elif a.command=="execute-campaign":
         result=execute_campaign(a.ledger,a.max_jobs,a.retry);print(json.dumps(result,indent=2))

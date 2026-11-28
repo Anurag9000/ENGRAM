@@ -25,3 +25,5 @@ jobs:
       - run: python -m pip install numpy scipy scikit-learn matplotlib -r requirements-extra.txt
       - run: python run.py coverage
       - run: python run.py test
+
+      - run: python run.py audit-protocols --out runs/protocol_audit.json
