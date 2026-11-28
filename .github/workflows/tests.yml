@@ -67,3 +67,5 @@ jobs:
       - run: python run.py detect --config configs/detector_kswin.json
       - run: python run.py train --config configs/som.json
       - run: python run.py subspace --config configs/latent_features.json --params '{"max_order":2,"min_samples":2}'
+      - run: python run.py train --config configs/pareto_fusion.json
+      - run: python run.py multiview-offline --config configs/multiview.json --algorithm multiple_kernel_clustering --params '{"k":5}'

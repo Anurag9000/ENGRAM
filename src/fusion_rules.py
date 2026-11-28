@@ -30,3 +30,13 @@ def consensus(scores,w):
     if s.ndim!=2 or s.shape[1]!=len(w) or not len(s) or np.isnan(s).any() or np.any(s<0):raise ValueError("Invalid scores")
     s=s[:,w>0];w=w[w>0];best=s==s.min(0)
     return 1-(best/best.sum(0))@w
+
+
+def pareto_front(scores,w):
+    """Nondominated membership in positively weighted view coordinates."""
+    w=weights(w);s=np.asarray(scores,float)
+    if s.ndim!=2 or not len(s) or s.shape[1]!=len(w) or np.isnan(s).any() or np.any(s<0):raise ValueError("Invalid score matrix")
+    s=s[:,w>0];out=np.ones(len(s),bool)
+    for i,x in enumerate(s):
+        out[i]=not np.any(np.all(s<=x,axis=1)&np.any(s<x,axis=1))
+    return out

@@ -7,7 +7,7 @@ from dataclasses import dataclass,field
 import numpy as np
 from .registry import resolve
 from .views import finite,validate_views
-from .fusion_rules import aggregate,rank_aggregation,consensus
+from .fusion_rules import aggregate,rank_aggregation,consensus,pareto_front
 
 @dataclass
 class Representative:
@@ -46,7 +46,7 @@ class ViewEngram:
             raise ValueError("Invalid split policy")
         if memory_policy not in ("central_diverse","reservoir"):
             raise ValueError("Unknown memory policy")
-        if fusion_mode not in ("fixed","adaptive_margin","bounded_distance","local_margin","median","maximum","rank","consensus") or not 0<fusion_rate<=1 or fusion_temperature<=0 or not 0<=fusion_min_weight<=1:
+        if fusion_mode not in ("fixed","adaptive_margin","bounded_distance","local_margin","median","maximum","rank","consensus","pareto") or not 0<fusion_rate<=1 or fusion_temperature<=0 or not 0<=fusion_min_weight<=1:
             raise ValueError("Invalid fusion policy")
         if bank_growth<=0 or (archive_after is not None and archive_after<1) or (birth_cusum is not None and birth_cusum<=0) or birth_tolerance<0:
             raise ValueError("Invalid structural policy")
@@ -141,13 +141,13 @@ class ViewEngram:
         eligible=[i for i,c in enumerate(self.components) if np.isfinite(scores[i]) and (not allow_new or scores[i]<=self.radius(c))]
         if not eligible:eligible=[i for i,s in enumerate(scores) if np.isfinite(s)]
         if not eligible:return {"id":None,"new":True,"score":None,"probabilities":None}
-        if mode in ("rank","consensus"):
+        if mode in ("rank","consensus","pareto"):
             w=self.params["exemplar_weight"]
             per=[]
             for i in eligible:
                 c=self.components[i];d=np.stack([self.view_distances(x,e) for e in c.examples])
                 per.append(d[c.medoid] if w==0 else d.min(0) if w==1 else (1-w)*d[c.medoid]+w*d.min(0))
-            ranks=(rank_aggregation if mode=="rank" else consensus)(per,self.weights())
+            ranks=(~pareto_front(per,self.weights())).astype(float) if mode=="pareto" else (rank_aggregation if mode=="rank" else consensus)(per,self.weights())
             j=min(range(len(eligible)),key=lambda j:(ranks[j],scores[eligible[j]],self.components[eligible[j]].id))
             best=eligible[j]
         else:best=min(eligible,key=lambda i:(scores[i],self.components[i].id))

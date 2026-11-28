@@ -567,3 +567,12 @@ replace_planned("repr.dictionary","representation",("empirical_set",),"dictionar
 replace_planned("repr.multiplex_graph","representation",("matrix",)*2,"matrix",re.multiplex_graph,note="Aligned graph layers, standalone variable arity")
 replace_planned("stat.euler_characteristic","statistic",("persistence",),"vector",re.euler_characteristic,note="Single-degree signed Betti curve contribution")
 register("interaction.hypergraph_affinity","statistic",("matrix",),"psd",re.hypergraph_affinity,note="Incidence-weighted clique affinity; not general hypergraph dependence")
+
+from .multiview_controls import ALGORITHMS as MULTIVIEW,multiple_kernel,coassociation
+from .fusion_rules import pareto_front
+for name,fn in MULTIVIEW.items():
+    METHODS.pop("cluster."+name,None)
+    register("offline."+name,"cluster",("aligned_vector_views",),"partition",fn,mode="offline",note="Aligned-vector multiview transductive runner")
+replace_planned("fusion.multiple_kernel","fusion",("aligned_vector_views",),"psd",multiple_kernel,note="Fixed weighted sum of PSD RBF kernels")
+replace_planned("cluster.coassociation","cluster",("aligned_partitions",),"psd",coassociation,note="Agreement matrix, not exclusive partition; used by offline consensus")
+replace_planned("fusion.pareto_fusion","fusion",("component_view_scores","weights"),"boolean_vector",pareto_front,note="Integrated ViewEngram nondominated shortlist, weighted absolute score tie-break")
