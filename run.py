@@ -7,6 +7,7 @@ from src.search import grid
 from src.results import report
 from src.utils import array_hash
 from src.operations import extract_cache,calibrate,evaluate,lock
+from src.regimes import run_regime
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -25,6 +26,7 @@ def main():
     p=sub.add_parser("ablate"); p.add_argument("--config",required=True); p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("sweep"); p.add_argument("--config",required=True); p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("resume"); p.add_argument("--run",required=True)
+    p=sub.add_parser("regime"); p.add_argument("--config",required=True)
     p=sub.add_parser("report"); p.add_argument("--group",default="runs")
     sub.add_parser("test")
     a=parser.parse_args()
@@ -32,6 +34,9 @@ def main():
     elif a.command=="test":
         result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover("tests"))
         return 0 if result.wasSuccessful() else 1
+    elif a.command=="regime":
+        spec=config(a.config);spec["base_config"]=config(spec.pop("base"))
+        print(run_regime(spec))
     elif a.command=="calibrate": print(json.dumps(calibrate(a.run,a.beta),indent=2))
     elif a.command=="evaluate": print(json.dumps(evaluate(a.run,a.split),indent=2))
     elif a.command=="lock": print(json.dumps(lock(a.run),indent=2))

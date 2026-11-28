@@ -1,0 +1,44 @@
+{
+  "base": "configs/smoke.json",
+  "window": {
+    "length": 16,
+    "stride": 4
+  },
+  "window_views": [
+    {
+      "id": "window_distribution",
+      "expression": {
+        "source": "window"
+      },
+      "distance": "dist.mmd2",
+      "weight": 1,
+      "scale": 1,
+      "params": {
+        "gamma": 2
+      }
+    },
+    {
+      "id": "window_covariance",
+      "expression": {
+        "op": "shrink_covariance",
+        "input": {
+          "source": "window"
+        },
+        "params": {
+          "shrink": 0.2
+        }
+      },
+      "distance": "dist.bures2",
+      "weight": 0.2,
+      "scale": 1
+    }
+  ],
+  "cluster": {
+    "mode": "view_medoid",
+    "penalty": 0.15,
+    "exemplars": 3,
+    "birth_support": 2,
+    "max_state_bytes": 67108864
+  },
+  "max_total_state_bytes": 134217728
+}

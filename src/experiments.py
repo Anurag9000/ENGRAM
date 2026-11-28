@@ -11,6 +11,7 @@ from .registry import resolve
 from .utils import atomic_json,fingerprint,array_hash,seed_all,environment
 from .calibration import fit_mapping,predict_labels
 from .evaluation import clustering,semantic
+from .continual_metrics import CheckpointEvaluator
 
 DEFAULT={"name":"smoke","seed":42,"device":"cpu",
     "data":{"dataset":"synthetic","n":600,"d":8,"classes":5,"partition_seed":11,
@@ -139,24 +140,46 @@ def run(cfg,resume=None):
         if (root/"status.json").exists(): raise FileExistsError("Run exists; resume or change name")
         learner=make_learner(cfg); start=0; events=[]
         atomic_json(root/"config.json",cfg); atomic_json(root/"manifest.json",mf)
+    probes=None
+    if cfg.get("eval",{}).get("checkpoint_probes",False):
+        ci,di=splits["calibration"],splits["development"]
+        probes=CheckpointEvaluator([transform(x[i]) for i in ci],y[ci],
+                                   [transform(x[i]) for i in di],y[di],cfg["eval"].get("soft",False))
+        if resume and ck.get("probe_state"): probes.restore(ck["probe_state"])
+    seen=set(map(int,y[splits["stream"][:start]])) if probes is not None else set()
     atomic_json(root/"status.json",{"state":"running"})
     began=time.perf_counter()
+    def checkpoint(cursor):
+        atomic_json(root/"checkpoint.json",{"cursor":cursor,"learner":learner.snapshot(),"events":events,
+            "probe_state":probes.snapshot() if probes is not None else None})
     try:
         for t,idx in enumerate(splits["stream"][start:],start):
+            ts=time.perf_counter()
             z=transform(x[idx])
             prediction=learner.predict(z)
             event=learner.observe(z,prediction)
             events.append({"t":t,"sample_id":int(idx),"prediction":prediction["id"],"new":prediction["new"],
                 "score":prediction["score"],"event":event["kind"],"assigned":event["id"],
                 "components":len(learner.components),"state_bytes_estimate":learner.nbytes(),
-                "structural_detail":json.dumps({k:v for k,v in event.items() if k not in ("kind","id")},allow_nan=False)})
-            if (t+1)%cfg["stream"]["checkpoint_every"]==0:
-                atomic_json(root/"checkpoint.json",{"cursor":t+1,"learner":learner.snapshot(),"events":events})
-        atomic_json(root/"checkpoint.json",{"cursor":len(splits["stream"]),"learner":learner.snapshot(),"events":events})
+                "structural_detail":json.dumps({k:v for k,v in event.items() if k not in ("kind","id")},allow_nan=False),
+                "latency_s":time.perf_counter()-ts})
+            if probes is not None: seen.add(int(y[idx]))
+            if (t+1)%cfg["stream"]["checkpoint_every"]==0 or t+1==len(splits["stream"]):
+                if probes is not None:
+                    state_hash=fingerprint(learner.snapshot())
+                    probes.evaluate(learner,seen,t+1)
+                    assert state_hash==fingerprint(learner.snapshot())
+                checkpoint(t+1)
+        checkpoint(len(splits["stream"]))
+        if probes is not None: atomic_json(root/"checkpoint_metrics.json",probes.history)
         with (root/"events.jsonl").open("w") as f:
             for event in events: f.write(json.dumps(event,allow_nan=False)+"\n")
         with (root/"prequential.csv").open("w",newline="") as f:
             writer=csv.DictWriter(f,fieldnames=list(events[0])); writer.writeheader(); writer.writerows(events)
+        with (root/"resources.csv").open("w",newline="") as f:
+            keys=["t","components","state_bytes_estimate","latency_s"]
+            writer=csv.DictWriter(f,fieldnames=keys);writer.writeheader()
+            writer.writerows({k:e[k] for k in keys} for e in events)
         # Evaluator only. Calibration does not mutate learner.
         cal=splits["calibration"]; dev=splits["development"]
         cx=[transform(x[i]) for i in cal]; dx=[transform(x[i]) for i in dev]

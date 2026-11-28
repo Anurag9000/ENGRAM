@@ -31,6 +31,9 @@ def compatible(actual,required):
 def output_kind(spec,model):
     if "source" in spec:
         source=spec["source"]
+        if source=="window":
+            if model!="window": raise ValueError("Window source only for regime runner")
+            return "empirical_set"
         if source not in ("embedding","raw_vector","raw_pixels","activation","preactivation","patch_tokens",
             "cls_token","register_tokens","parameter_gradient","input_gradient","consistency_loss","attention","qkv"):
             raise ValueError("Unknown view source "+source)
@@ -97,9 +100,10 @@ def validate_views(views,model):
     return views
 
 class ViewExtractor:
-    def __init__(self,encoder,views):
+    def __init__(self,encoder,views,model_kind=None):
         self.encoder=encoder
-        self.views=validate_views(views,"identity" if encoder is None else "dinov2_vitb14_reg")
+        self.model_kind=model_kind or ("identity" if encoder is None else "dinov2_vitb14_reg")
+        self.views=validate_views(views,self.model_kind)
 
     def extract(self,x):
         cache={}
@@ -109,9 +113,12 @@ class ViewExtractor:
         import json
         key=json.dumps(s,sort_keys=True)
         if key in cache: return cache[key]
-        kind=output_kind(s,"identity" if self.encoder is None else "dinov2_vitb14_reg")
+        kind=output_kind(s,self.model_kind)
         source=s["source"]; align=""
-        if self.encoder is None or source=="raw_vector":
+        if source=="window":
+            value=np.asarray(x,float); align="window_samples"
+            if value.ndim!=2: raise ValueError("Window must be samples by features")
+        elif self.encoder is None or source=="raw_vector":
             value=np.asarray(x,float).ravel()
             if self.encoder is not None: value=value/255.
         elif source=="raw_pixels":
@@ -144,7 +151,7 @@ class ViewExtractor:
                     raise ValueError("Aligned token/spatial rows required")
                 out=np.concatenate(a,axis=1) if op=="joint_tokens" else cross_covariance(*a)
             else: raise ValueError("Unknown interaction")
-            kind=output_kind(s,"identity" if self.encoder is None else "dinov2_vitb14_reg")
+            kind=output_kind(s,self.model_kind)
             return Observation(finite(out),kind,("feature",) if out.ndim==1 else ("row","feature"),
                                items[0].alignment if op=="joint_tokens" else "")
         item=self.eval(s["input"],x,cache); a=item.value; align=""
@@ -176,5 +183,5 @@ class ViewExtractor:
         else:
             m=resolve(op)
             out=m.function(a,**p)
-        kind=output_kind(s,"identity" if self.encoder is None else "dinov2_vitb14_reg")
+        kind=output_kind(s,self.model_kind)
         return Observation(finite(np.atleast_1d(out)),kind,("feature",) if np.ndim(out)<=1 else ("row","feature"),align)
