@@ -1,0 +1,130 @@
+"""Causal run lifecycle and evaluator separation."""
+import json,csv,time,inspect
+from pathlib import Path
+import numpy as np
+from .data import synthetic,partition,load_images
+from .streams import order_indices
+from .engrams import Engram
+from .registry import resolve
+from .utils import atomic_json,fingerprint,array_hash,seed_all,environment
+from .calibration import fit_mapping,predict_labels
+from .evaluation import clustering,semantic
+
+DEFAULT={"name":"smoke","seed":42,"device":"cpu",
+    "data":{"dataset":"synthetic","n":600,"d":8,"classes":5,"partition_seed":11,
+            "stream_n":400,"development_n":100,"calibration_n":100},
+    "stream":{"kind":"emergence_overlap","checkpoint_every":100},
+    "model":{"id":"identity"},
+    "transforms":[{"id":"transform.identity","params":{}}],
+    "cluster":{"mode":"dp_means","penalty":.4,"exemplars":0},
+    "eval":{"soft":False},"output":"runs"}
+
+def validate(cfg):
+    required={"name","seed","data","stream","model","transforms","cluster"}
+    allowed=required|{"device","eval","output"}
+    if required-set(cfg) or set(cfg)-allowed: raise ValueError("Missing or unknown top-level fields")
+    if cfg["data"]["dataset"] not in ("synthetic","cifar10","cifar100"): raise ValueError("Dataset")
+    if cfg["stream"]["kind"] not in ("iid","class_blocks","recurrence","emergence_overlap"): raise ValueError("Stream kind")
+    if cfg["stream"]["checkpoint_every"]<1: raise ValueError("Checkpoint interval")
+    if cfg["model"]["id"] not in ("identity","dinov2_vitb14_reg"): raise ValueError("Model")
+    if cfg["data"]["dataset"]!="synthetic" and cfg["model"]["id"]!="dinov2_vitb14_reg":
+        raise ValueError("Images need a supported encoder")
+    if cfg["data"]["dataset"]=="synthetic" and cfg["model"]["id"]!="identity": raise ValueError("Synthetic vectors need identity")
+    for step in cfg["transforms"]:
+        m=resolve(step["id"],"transform")
+        if m.inputs!=("vector",) or m.output!="vector": raise ValueError("Runner currently supports vector chains")
+        inspect.signature(m.function).bind(np.ones(2),**step.get("params",{}))
+    Engram(**cfg["cluster"])
+    return cfg
+
+def prepare(cfg):
+    validate(cfg); p=cfg["data"]; name=p["dataset"]
+    if name=="synthetic":
+        x,y=synthetic(cfg["seed"],p["n"],p["d"],p["classes"])
+        tx,ty=None,None
+    else:
+        x,y,tx,ty=load_images(name,p.get("root","data"),p.get("download",False))
+    splits=partition(len(x),p["stream_n"],p["development_n"],p["calibration_n"],p["partition_seed"])
+    splits["stream"]=order_indices(splits["stream"],y,cfg["stream"]["kind"],cfg["seed"])
+    return x,y,tx,ty,splits
+
+def feature_fn(cfg):
+    if cfg["model"]["id"]=="identity":
+        def extract(x): return np.asarray(x,float)
+        identity="identity"
+    else:
+        from .models import DINO
+        m=cfg["model"]
+        encoder=DINO(m.get("repo","facebookresearch/dinov2"),m["revision"],cfg.get("device","cpu"),m.get("allow_download",False))
+        def extract(x): return encoder.extract(np.asarray(x)[None])[0]
+        identity=encoder.weight_hash
+    def transform(x):
+        z=extract(x)
+        for step in cfg["transforms"]:
+            z=resolve(step["id"],"transform").function(z,**step.get("params",{}))
+        return np.asarray(z,dtype=float)
+    return transform,identity
+
+def manifest(cfg,x,splits,model_hash):
+    return {"config_hash":fingerprint(cfg),"data_hash":array_hash(x),
+            "split_hashes":{k:array_hash(v) for k,v in splits.items()},
+            "model_hash":model_hash,"environment":environment(),
+            "protocol":"label-blind sample-level predict-before-update"}
+
+def run(cfg,resume=None):
+    validate(cfg)
+    seed_all(cfg["seed"],cfg["model"]["id"]!="identity")
+    x,y,_,_,splits=prepare(cfg)
+    transform,model_hash=feature_fn(cfg)
+    mf=manifest(cfg,x,splits,model_hash)
+    root=Path(resume) if resume else Path(cfg.get("output","runs"))/cfg["name"]/fingerprint(cfg)[:16]
+    root.mkdir(parents=True,exist_ok=True)
+    if resume:
+        old=json.loads((root/"manifest.json").read_text())
+        for key in ("config_hash","data_hash","split_hashes","model_hash"):
+            if old[key]!=mf[key]: raise ValueError("Resume fingerprint mismatch: "+key)
+        ck=json.loads((root/"checkpoint.json").read_text())
+        learner=Engram.restore(ck["learner"])
+        start=ck["cursor"]
+        if learner.time!=start: raise ValueError("Cursor mismatch")
+        events=ck["events"]
+    else:
+        if (root/"status.json").exists(): raise FileExistsError("Run exists; resume or change name")
+        learner=Engram(**cfg["cluster"]); start=0; events=[]
+        atomic_json(root/"config.json",cfg); atomic_json(root/"manifest.json",mf)
+    atomic_json(root/"status.json",{"state":"running"})
+    began=time.perf_counter()
+    try:
+        for t,idx in enumerate(splits["stream"][start:],start):
+            z=transform(x[idx])
+            prediction=learner.predict(z)
+            event=learner.observe(z,prediction)
+            events.append({"t":t,"sample_id":int(idx),"prediction":prediction["id"],"new":prediction["new"],
+                "score":prediction["score"],"event":event["kind"],"assigned":event["id"],
+                "components":len(learner.components),"state_bytes_estimate":learner.nbytes()})
+            if (t+1)%cfg["stream"]["checkpoint_every"]==0:
+                atomic_json(root/"checkpoint.json",{"cursor":t+1,"learner":learner.snapshot(),"events":events})
+        atomic_json(root/"checkpoint.json",{"cursor":len(splits["stream"]),"learner":learner.snapshot(),"events":events})
+        with (root/"events.jsonl").open("w") as f:
+            for event in events: f.write(json.dumps(event,allow_nan=False)+"\n")
+        with (root/"prequential.csv").open("w",newline="") as f:
+            writer=csv.DictWriter(f,fieldnames=list(events[0])); writer.writeheader(); writer.writerows(events)
+        # Evaluator only. Calibration does not mutate learner.
+        cal=splits["calibration"]; dev=splits["development"]
+        cx=np.stack([transform(x[i]) for i in cal]); dx=np.stack([transform(x[i]) for i in dev])
+        before=fingerprint(learner.snapshot())
+        readout=fit_mapping(learner,cx,y[cal])
+        pred=predict_labels(learner,dx,readout,cfg.get("eval",{}).get("soft",False))
+        summary={"mode":learner.params["mode"],"components":len(learner.components),
+            "state_bytes_estimate":learner.nbytes(),"rejected":learner.rejected,
+            "development":{"semantic":semantic(y[dev],pred),"clustering":clustering(learner,dx,y[dev])},
+            "runtime_this_invocation_s":time.perf_counter()-began,
+            "official_test_evaluated":False}
+        assert before==fingerprint(learner.snapshot())
+        atomic_json(root/"calibration"/"mapping.json",readout)
+        atomic_json(root/"summary.json",summary)
+        atomic_json(root/"status.json",{"state":"completed"})
+        return root,summary
+    except Exception as error:
+        atomic_json(root/"status.json",{"state":"failed","error":repr(error)})
+        raise

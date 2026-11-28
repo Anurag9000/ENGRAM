@@ -1,0 +1,54 @@
+"""Central ENGRAM entry point. See METHODS.md for implemented versus planned scope."""
+import argparse,json,sys,unittest
+from pathlib import Path
+from src.registry import rows
+from src.experiments import DEFAULT,validate,prepare,run
+from src.search import grid
+from src.results import report
+from src.utils import array_hash
+
+def config(path):
+    return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    sub=parser.add_subparsers(dest="command",required=True)
+    p=sub.add_parser("list"); p.add_argument("--family")
+    for cmd in ("validate","prepare","train"):
+        p=sub.add_parser(cmd); p.add_argument("--config"); p.add_argument("--seed",type=int)
+        p.add_argument("--device"); p.add_argument("--out"); p.add_argument("--dry-run",action="store_true")
+    p=sub.add_parser("sweep"); p.add_argument("--config",required=True); p.add_argument("--dry-run",action="store_true")
+    p=sub.add_parser("resume"); p.add_argument("--run",required=True)
+    p=sub.add_parser("report"); p.add_argument("--group",default="runs")
+    sub.add_parser("test")
+    a=parser.parse_args()
+    if a.command=="list": print(json.dumps(rows(a.family),indent=2))
+    elif a.command=="test":
+        result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover("tests"))
+        return 0 if result.wasSuccessful() else 1
+    elif a.command=="report": print(json.dumps(report(a.group),indent=2))
+    elif a.command=="resume":
+        root,summary=run(config(Path(a.run)/"config.json"),resume=a.run); print(root,summary)
+    elif a.command=="sweep":
+        spec=config(a.config); base=config(spec["base"])
+        for cfg in grid(base,spec["grid"],spec["max_trials"]):
+            try:
+                validate(cfg)
+                if a.dry_run: print(json.dumps(cfg,sort_keys=True))
+                else: print(run(cfg))
+            except Exception as e: print("Rejected/failed:",repr(e),file=sys.stderr)
+    else:
+        cfg=config(a.config)
+        for key in ("seed","device","out"):
+            v=getattr(a,key,None)
+            if v is not None: cfg["output" if key=="out" else key]=v
+        validate(cfg)
+        if a.command=="validate" or a.dry_run: print(json.dumps(cfg,indent=2))
+        elif a.command=="prepare":
+            x,_,_,_,splits=prepare(cfg)
+            print(json.dumps({"data_hash":array_hash(x),"splits":{k:{"n":len(v),"hash":array_hash(v)} for k,v in splits.items()}},indent=2))
+        else:
+            path,summary=run(cfg); print(path); print(json.dumps(summary,indent=2))
+    return 0
+
+if __name__=="__main__": sys.exit(main())

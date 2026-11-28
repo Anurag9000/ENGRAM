@@ -1,0 +1,22 @@
+{
+  "base": "configs/smoke.json",
+  "grid": {
+    "cluster.mode": [
+      "dp_means",
+      "hybrid",
+      "dp_gmm",
+      "dp_vmf"
+    ],
+    "seed": [
+      42,
+      43,
+      44
+    ],
+    "stream.kind": [
+      "iid",
+      "emergence_overlap",
+      "recurrence"
+    ]
+  },
+  "max_trials": 36
+}
