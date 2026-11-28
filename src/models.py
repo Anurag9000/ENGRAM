@@ -48,6 +48,8 @@ class DINO:
         source=spec["source"]
         if source=="embedding": return self.extract(np.asarray(image)[None])[0],""
         x=self.preprocess(np.asarray(image)[None])
+        from .parameter_geometry import PARAMETER_SOURCES,feature_parameter_probe
+        if source in PARAMETER_SOURCES:return feature_parameter_probe(self.model,x,spec,"dino")
         if source in ("patch_tokens","cls_token","register_tokens"):
             with torch.no_grad():
                 f=self.model.forward_features(x)

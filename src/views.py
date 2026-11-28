@@ -31,6 +31,12 @@ def compatible(actual,required):
 def output_kind(spec,model):
     if "source" in spec:
         source=spec["source"]
+        from .parameter_geometry import PARAMETER_SOURCES
+        if source in PARAMETER_SOURCES:
+            if model not in ("dinov2_vitb14_reg","resnet_ssl","vit_ssl"):raise ValueError("Parameter geometry needs neural encoder")
+            if not spec.get("parameters"):raise ValueError("Explicit parameter selection required")
+            if source=="parameter_feature_fisher" and spec.get("categorical_feature") is not True:raise ValueError("Declare synthetic categorical feature model")
+            return "psd" if source in ("parameter_ntk","parameter_ggn","parameter_feature_fisher") else "vector"
         if source in ("raw_histogram","raw_texture","raw_wavelet","raw_edge"):
             if model in ("identity","window"):raise ValueError("Image source requires image encoder")
             return "empirical_set" if source=="raw_edge" else "vector"

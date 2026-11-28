@@ -339,3 +339,6 @@ register("dist.psd_distance","distance",("sequence","sequence"),"scalar",ig.cros
 replace_planned("stat.recurrence_quantification","statistic",("empirical_set",),"vector",ig.recurrence_quantification)
 replace_planned("stat.wavelet_energy","statistic",("scalar_sample",),"vector",ig.wavelet_energy,note="Optional PyWavelets")
 replace_planned("stat.granger_predictability","interaction",("scalar_sample","scalar_sample"),"scalar",ig.granger_predictability,note="Descriptive lagged regression ratio")
+
+for name in pg.PARAMETER_SOURCES:
+    register("obs."+name,"observable",("model","input"),"tensor",mode="probe",note="Integrated bounded selected-parameter geometry; synthetic feature Fisher explicitly declared")
