@@ -747,3 +747,10 @@ from .macro_stream import MacroStream
 for name in MacroStream.MODES:
     METHODS.pop("cluster."+name,None)
     register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="Bounded causal periodic macro extraction; no full historical repartitioning")
+
+from . import vine_statistics as vs
+replace_planned("interaction.vine_copula","interaction",("empirical_set",),"scalar",vs.vine_copula,note="Specified-order simplified C-vine; sequential Kendall tau fitting")
+replace_planned("stat.mdl","statistic",("scalar_sample",),"scalar",vs.mdl,note="Enumerative multinomial code on declared finite alphabet")
+replace_planned("obs.state_space_innovation","observable",("empirical_set",),"empirical_set",vs.state_space_innovation,note="Specified linear Gaussian model; ordered window whitened one-step innovations")
+register("repr.state_space_innovation","representation",("empirical_set",),"empirical_set",vs.state_space_innovation,note="Typed ordered-window transform; resets at window start")
+register("stat.vine_copula","statistic",("empirical_set",),"scalar",vs.vine_copula,note="Descriptive fitted C-vine mean log copula density")

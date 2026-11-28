@@ -340,3 +340,7 @@ Added greedy Bayesian hierarchical clustering with conjugate diagonal NIG margin
 ## Causal micro/macro and bounded hierarchy controls
 
 Added periodic weighted K-means extraction from bounded CluStream-style CF summaries (`micro_macro`), Ward hierarchy extraction over CF centers (`online_hierarchy_cf`, unweighted center geometry), and a bounded rolling-buffer OPTICS control (`optics_buffer`). Frozen predictions use nearest retained representative and the last macro assignment; unassigned/noise representatives abstain. Macro IDs match previous groups by maximum retained-ID overlap, with fresh IDs for unmatched groups. No prior stream events are rewritten. These are explicit finite-memory variants, not the full original CluStream pyramidal history, ClusTree, or a native evolving OPTICS ordering.
+
+## Simplified C-vine, finite-alphabet MDL and innovations
+
+Added fixed-order simplified C-vine fitting with Gaussian/Clayton pair copulas, sequential Kendall-tau estimates and conditional CDF recursion; joint log copula density is evaluated on declared marginal CDFs. The descriptive mean fitted log density is not an unbiased information estimator. Added exact idealized enumerative multinomial code length for known finite alphabet and sequence length, not universal MDL. Added standardized one-step Kalman innovation rows on ordered input windows with fixed parameters and reset-at-window-start semantics; available as a typed representation as well as a standalone observable. No future smoothing or hidden model fitting.
