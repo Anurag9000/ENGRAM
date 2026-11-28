@@ -446,3 +446,8 @@ for name,fn in DEEP_CONTROLS.items():
     register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Vector-domain objective control, not original image-model reproduction")
 register("objective.iic_mi","objective",("batched_probabilities","batched_probabilities"),"loss",iic_loss)
 register("objective.scan_neighbor","objective",("batched_probabilities","batched_probabilities"),"loss",scan_loss)
+
+from . import deep_mixture_controls as dm
+for name in ("swav_vectors","vade_vectors"):
+    register("offline."+name,"cluster",("empirical_set",),"partition",getattr(dm,name),mode="offline",note="Vector-domain fixed-K control; not full image reproduction")
+register("objective.balanced_codes","objective",("matrix",),"matrix",dm.balanced_codes,note="Finite Sinkhorn iterations in log domain")

@@ -204,3 +204,7 @@ Added `iic_vectors` (negative mutual information of paired noisy-view cluster as
 ## Adaptive acceptance correction
 
 All multi-view fusion modes now select among absolutely compatible existing components when any are available, not simply the nearest component irrespective of its radius. If every component rejects, the observation remains novel. Frozen predictions ignore radii by design but abstain when every discrepancy is nonfinite (e.g., disjoint-support KL). This corrects an adaptive-radius false-birth edge case, not a calibrated novelty guarantee. Regression tests cover each fusion mode and nonfinite support mismatch.
+
+## Swapped assignments and variational deep mixtures
+
+`swav_vectors` uses paired noisy features, normalized trainable prototypes, log-domain finite Sinkhorn balancing and swapped prediction. `vade_vectors` uses an MLP autoencoder warm start, diagonal GMM initialization and a Gaussian latent mixture ELBO with factorized posterior responsibilities optimized analytically for expected KL. Both are fixed-K offline vector-domain controls, not original image-model reproductions. Neither claims continual representation learning. SwAV balancing is approximate at finite iteration count; VaDE fixes the observation variance.

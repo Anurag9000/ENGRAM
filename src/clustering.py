@@ -23,6 +23,9 @@ def offline(name,x,**params):
     if name in ("iic_vectors","scan_vectors","deepcluster_vectors"):
         from .deep_cluster_controls import ALGORITHMS as DEEP
         return DEEP[name](x,**params)
+    if name in ("swav_vectors","vade_vectors"):
+        from . import deep_mixture_controls
+        return getattr(deep_mixture_controls,name)(x,**params)
     if name in ("dec","idec"):
         from . import deep_baselines
         return getattr(deep_baselines,name)(x,**params)
