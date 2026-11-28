@@ -433,3 +433,6 @@ from .objectives import pair_objective,augment_input
 register("obs.auxiliary_loss","observable",("model","input"),"vector",mode="probe",note="Configurable pointwise label-free pair objective")
 for name in ("cosine","mse","l1","huber","feature_kl","feature_js","feature_cross_entropy"):
     register("objective."+name,"objective",("batched_features","batched_features"),"loss",partial(pair_objective,spec={"id":name,"categorical_feature":True} if name.startswith("feature_") else {"id":name}),note="Synthetic feature probabilities only for categorical variants")
+
+from .robust_dp import RobustDP
+register("cluster.dp_student_adf","cluster",("vector",),"assignment",mode="online",note="Fixed-scale Student-t emissions, quadrature and diagonal assumed-density moment matching; exact DP-t remains planned")
