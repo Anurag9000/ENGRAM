@@ -86,8 +86,8 @@ def main():
                 expressions,generation_report=expression_space(**generation)
                 space={**space,"expressions":expressions}
                 print(json.dumps({"expression_generation":generation_report}),file=sys.stderr)
-            candidates,coverage=view_grid(base,space,spec["max_trials"])
-            print(json.dumps({"view_search":coverage}),file=sys.stderr)
+            candidates,view_coverage=view_grid(base,space,spec["max_trials"])
+            print(json.dumps({"view_search":view_coverage}),file=sys.stderr)
         else:
             if spec.get("design"):
                 candidates=(assign(base,v) for v in design(spec["grid"],spec["max_trials"],spec["design"],spec.get("seed",42)))

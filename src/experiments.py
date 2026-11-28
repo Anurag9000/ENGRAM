@@ -9,6 +9,7 @@ from .view_engrams import ViewEngram
 from .online_controls import OnlineControl
 from .bayesian_full import FullDP
 from .stream_density import DensityStream
+from .stream_grid import GridStream
 from .competitive import Competitive
 from .variational import VariationalDP
 from .temporal_bayes import FranchiseHMM
@@ -76,6 +77,7 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in Competitive.MODES: Competitive(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in VariationalDP.MODES: VariationalDP(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in FranchiseHMM.MODES: FranchiseHMM(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in GridStream.MODES: GridStream(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -88,6 +90,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in DensityStream.MODES: return DensityStream(**cfg["cluster"])
     if cfg["cluster"]["mode"] in Competitive.MODES: return Competitive(**cfg["cluster"])
     if cfg["cluster"]["mode"] in VariationalDP.MODES:return VariationalDP(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in GridStream.MODES:return GridStream(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -100,6 +103,7 @@ def restore_learner(state):
     if mode in DensityStream.MODES: return DensityStream.restore(state)
     if mode in Competitive.MODES:return Competitive.restore(state)
     if mode in VariationalDP.MODES:return VariationalDP.restore(state)
+    if mode in GridStream.MODES:return GridStream.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):

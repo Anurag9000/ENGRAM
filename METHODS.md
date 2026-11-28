@@ -150,3 +150,7 @@ Added fixed-degree-of-freedom diagonal multivariate Student-t mixture EM (a shar
 ## Typed search coverage
 
 Recursive generation now filters incompatible expression types before consuming the accepted-expression limit, bounds attempted expressions separately, reports rejected reasons and supports ordered or explicitly symmetric arguments with optional repeated operands. Directional is the conservative default; no broad algebraic equivalence claims are made. Distance parameters are checked at catalog construction; shape and aligned-row constraints still need runtime checks. `coverage` reports live registry identifiers and declared statuses rather than an inflated percentage of scientific completion. Tensor reshapes now retain explicit axis metadata in the view result.
+
+## Sparse density-grid streaming
+
+Added D-Stream-inspired sparse fading grid cells with fixed density thresholds, periodic pruning and optional macro connectivity of face-adjacent dense cells. Transitional cells attach without bridging dense groups. Macro IDs reuse previous IDs by member overlap where possible; micro and macro assignments are distinct modes. Fixed thresholds and finite sparse storage do not reproduce the original adaptive density/sporadic-grid rules. The main smoke configuration evaluates micro IDs. Fixed the coverage CLI's local-variable shadowing and added CLI regression tests.

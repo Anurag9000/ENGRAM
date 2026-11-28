@@ -378,3 +378,7 @@ def coverage():
     return {"total_identifiers":len(METHODS),"statuses":dict(total),
             "by_family":{k:dict(v) for k,v in sorted(families.items())},
             "note":"Identifiers include aliases, variants and standalone helpers. Implemented_unverified is not scientific validation or end-to-end coverage."}
+
+from .stream_grid import GridStream
+for name in GridStream.MODES:
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="Sparse fading grid variant; fixed thresholds, not original D-Stream")
