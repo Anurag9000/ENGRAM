@@ -208,3 +208,7 @@ All multi-view fusion modes now select among absolutely compatible existing comp
 ## Swapped assignments and variational deep mixtures
 
 `swav_vectors` uses paired noisy features, normalized trainable prototypes, log-domain finite Sinkhorn balancing and swapped prediction. `vade_vectors` uses an MLP autoencoder warm start, diagonal GMM initialization and a Gaussian latent mixture ELBO with factorized posterior responsibilities optimized analytically for expected KL. Both are fixed-K offline vector-domain controls, not original image-model reproductions. Neither claims continual representation learning. SwAV balancing is approximate at finite iteration count; VaDE fixes the observation variance.
+
+## Nonlinear and higher-order spectral signatures
+
+Added fuzzy entropy with explicit distance/scale convention, segmented bispectrum and fourth-cumulant trispectrum real/imaginary signatures, squared bicoherence at specified FFT tuples, rescaled-range Hurst slope, local PCA variance profiles, optional ADF/KPSS/Phillips–Perron statistics and time-aggregated CWT coherence. Optional statsmodels/arch/PyWavelets dependencies are lazy. These are descriptive finite estimators, not universal stationarity tests or evidence of causation; sparse/zero-energy support is handled explicitly. No local wavelet-coherence map or theoretical polyspectral consistency is claimed.

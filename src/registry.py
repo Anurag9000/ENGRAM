@@ -451,3 +451,11 @@ from . import deep_mixture_controls as dm
 for name in ("swav_vectors","vade_vectors"):
     register("offline."+name,"cluster",("empirical_set",),"partition",getattr(dm,name),mode="offline",note="Vector-domain fixed-K control; not full image reproduction")
 register("objective.balanced_codes","objective",("matrix",),"matrix",dm.balanced_codes,note="Finite Sinkhorn iterations in log domain")
+
+from . import spectral_statistics as ss
+for name in ("fuzzy_entropy","hurst","adf","kpss","phillips_perron"):
+    replace_planned("stat."+name,"statistic",("scalar_sample",),"scalar",getattr(ss,name),note="Explicit finite estimator; stationarity statistics require optional libraries")
+for name in ("bispectrum","bicoherence","trispectrum"):
+    replace_planned("stat."+name,"statistic",("scalar_sample",),"vector",getattr(ss,name),note="Segmented FFT bin signature")
+replace_planned("stat.local_tangent","statistic",("empirical_set",),"vector",ss.local_tangent,note="Local PCA explained variance profile")
+replace_planned("stat.wavelet_coherence","interaction",("scalar_sample","scalar_sample"),"vector",ss.wavelet_coherence,note="Optional PyWavelets; scale-wise time-aggregated coherence")
