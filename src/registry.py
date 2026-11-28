@@ -69,3 +69,40 @@ def rows(family=None):
     return [{"id":m.id,"family":m.family,"inputs":m.inputs,"output":m.output,
              "status":m.status,"mode":m.mode,"note":m.note} for m in METHODS.values()
             if not family or m.family==family]
+
+# Extended standalone numerical methods; registration is not evidence of validation.
+from . import extended_statistics as es,extended_distances as ed
+from functools import partial
+for name in es.DESCRIPTIVE:
+    register("stat."+name,"statistic",("scalar_sample",),"scalar",partial(es.describe,stat=name))
+for name in ("gini","hoyer","topk_energy","expected_shortfall","autocorrelation","permutation_entropy"):
+    register("stat."+name,"statistic",("scalar_sample",),"scalar",getattr(es,name))
+for name in ("renyi_entropy","tsallis_entropy"):
+    register("stat."+name,"statistic",("probability",),"scalar",getattr(es,name))
+for name in ("total_correlation","dual_total_correlation","o_information","s_information"):
+    register("stat."+name,"statistic",("discrete_matrix",),"scalar",getattr(es,name))
+for name in es.MATRIX_STATS:
+    register("matrix."+name,"statistic",("matrix",),"vector" if name in ("singular_values","eigenvalues") else "scalar",partial(es.matrix_summary,stat=name))
+for name in ("gradient_conflict","gradient_cancellation"):
+    register("stat."+name,"statistic",("empirical_set",),"scalar",getattr(es,name))
+for name in ("mutual_information_discrete","cross_moment","correlation"):
+    register("interaction."+name,"interaction",("scalar_sample","scalar_sample"),"scalar",getattr(es,name))
+register("interaction.hsic","interaction",("paired_matrix","paired_matrix"),"scalar",es.hsic)
+for name in ("minkowski","mahalanobis"):
+    register("dist."+name,"distance",("vector","vector"),"scalar",getattr(ed,name))
+for name in ("chebyshev","canberra","braycurtis","correlation","hamming","jaccard","dice"):
+    register("dist."+name,"distance",("vector","vector"),"scalar",partial(ed.point,metric=name))
+for name in ("aitchison","jeffreys","renyi","bhattacharyya","chi_square","triangular","cauchy_schwarz","tsallis"):
+    METHODS.pop("dist."+name,None)
+    register("dist."+name,"distance",("probability","probability"),"scalar",getattr(ed,name))
+for name in ("cramer_von_mises","kuiper","quantile_distance","wasserstein_p"):
+    register("dist."+name,"distance",("scalar_sample","scalar_sample"),"scalar",getattr(ed,name))
+for name in ("hausdorff","chamfer"):
+    register("dist."+name,"distance",("empirical_set","empirical_set"),"scalar",getattr(ed,name))
+for name in ("affine_invariant","stein"):
+    register("dist."+name,"distance",("spd","spd"),"scalar",getattr(ed,name))
+register("dist.frobenius","distance",("matrix","matrix"),"scalar",ed.frobenius)
+register("dist.graph_spectrum","distance",("matrix","matrix"),"scalar",ed.graph_spectrum)
+register("dist.sinkhorn_cost_debiased","distance",("empirical_set","empirical_set"),"scalar",ed.sinkhorn,note="Optional POT; transport-cost convention, not entropy-inclusive divergence")
+METHODS.pop("dist.persistence_bottleneck",None)
+register("dist.persistence_bottleneck","distance",("persistence","persistence"),"scalar",ed.persistence_bottleneck,note="Optional persim")
