@@ -479,3 +479,6 @@ register("structure.null_path_upper_bound","structure",("alarm_count","path_coun
 from .hdp_gibbs import fit_hdp,hdp_window_gibbs
 register("offline.hdp_window_gibbs","cluster",("empirical_set",),"partition",hdp_window_gibbs,mode="offline",note="Collapsed CRF Gibbs with fixed index windows; no supplied domains")
 replace_planned("inference.hdp_inference","inference",("empirical_set",),"partition_posterior_sample",fit_hdp,note="Offline collapsed CRF Gibbs; customer and table dish conditionals")
+
+from .latent_features import indian_buffet
+replace_planned("cluster.indian_buffet","cluster",("empirical_set",),"binary_feature_matrix",indian_buffet,note="Offline bounded IBP overlapping features; separate latent runner, not exclusive clustering")

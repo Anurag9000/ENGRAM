@@ -61,3 +61,4 @@ jobs:
       - run: python run.py hyperband --config configs/hyperband.json --dry-run
       - run: python run.py parallel --config configs/parallel.json --dry-run
       - run: python run.py calibrate-structure --config configs/structure_calibration.json --dry-run
+      - run: python run.py latent --config configs/latent_features.json --params '{"sweeps":2}'

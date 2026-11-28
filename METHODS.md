@@ -232,3 +232,7 @@ Added `calibrate-structure` for finite candidate grids on independent stationary
 ## Offline collapsed HDP franchise inference
 
 Added `hdp_window_gibbs`, a collapsed Chinese restaurant franchise sampler with proper diagonal NIG emissions. Customer moves sample an existing local table or a new table serving an existing/new global dish; table dish moves integrate the marginal likelihood of all customers at that table. Groups are fixed consecutive index windows, never evaluator task/domain labels. The global dish partition is the readout. This is a bounded offline Gibbs comparator, not a causal HDP-HMM or a posterior convergence certificate. The original single-path temporal franchise learners remain distinct.
+
+## Overlapping nonparametric latent features
+
+Added a bounded offline linear-Gaussian Indian buffet process sampler. Existing binary indicators use collapsed Gaussian likelihood and Bernoulli conditional odds; singleton-feature counts are proposed from the Poisson conditional prior and accepted by the likelihood ratio. Over-cap proposals are rejected (resource-truncated posterior). The `latent` runner outputs binary feature allocations, posterior mean loading weights, and reconstruction/coverage metrics; it never uses exclusive partition accuracy or semantic labels. This is not online IBP inference, nor a mixing guarantee.

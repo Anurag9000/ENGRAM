@@ -166,3 +166,5 @@ Independent-rung bracket search and local scheduling:
 Remove `--dry-run` to execute. GPU slots must be explicitly configured as `cuda:<physical index>`; each isolated worker sees one device. Use a separate output/config for independent repetitions.
 
 Structural-policy null-path calibration: `python run.py calibrate-structure --config configs/structure_calibration.json --dry-run`. Use independent synthetic null paths, report the attainable confidence bound, and do not transfer a simulated guarantee to real streams without verification.
+
+Overlapping latent-feature control: `python run.py latent --config configs/latent_features.json --params '{"sweeps":10}'`.
