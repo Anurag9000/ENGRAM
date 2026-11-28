@@ -1,0 +1,17 @@
+name: Optional quantile sketch checks
+on:
+  push:
+    branches: [main]
+    paths: ['src/quantile_extensions.py','tests/test_distribution_geometry.py','.github/workflows/sketches.yml']
+  workflow_dispatch:
+jobs:
+  sketches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy scikit-learn "datasketches>=5.2"
+      - run: python -m unittest discover -s tests -p test_distribution_geometry.py -v

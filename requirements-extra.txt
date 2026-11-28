@@ -14,3 +14,5 @@ arch
 diptest
 
 umap-learn
+
+datasketches>=5.2

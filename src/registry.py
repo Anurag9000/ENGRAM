@@ -582,3 +582,16 @@ for name in ("distance_dependent_crp","dp_student_offline"):
     register("offline."+name,"cluster",("empirical_set",),"partition",getattr(dpn,name),mode="offline",note="Bounded posterior sampler; final draw, no convergence claim")
 replace_planned("cluster.distance_dependent_crp","cluster",("empirical_set",),"partition",dpn.distance_dependent_crp,note="Offline index-decay directed-link ddCRP")
 replace_planned("cluster.dp_student","cluster",("empirical_set",),"partition",dpn.dp_student_offline,note="Offline partially collapsed Gibbs with latent Gamma precisions; not the online ADF")
+
+from . import quantile_extensions as qe,distribution_geometry as dg
+replace_planned("stat.quantile_sketch_kll","statistic",("scalar_sample",),"vector",qe.kll_quantiles,note="Optional upstream DataSketches KLL; approximate and not seeded")
+replace_planned("stat.tdigest","statistic",("scalar_sample",),"vector",qe.tdigest_quantiles,note="Optional upstream DataSketches t-digest")
+replace_planned("stat.recursive_divergence","statistic",("scalar_sample",),"scalar_sample",qe.recursive_divergence,note="Ordered adjacent complete blocks; finite discrepancy sample")
+register("repr.wasserstein_barycenter_1d","representation",("scalar_samples",),"scalar_sample",dg.wasserstein_barycenter_1d,note="1D W2 quantile barycenter discretization; multivariate target remains")
+register("dist.geodesic_shape","distance",("empirical_set",)*2,"scalar",dg.geodesic_distance,note="W1 of within-cloud kNN geodesic lengths; not pointwise manifold distance")
+register("dist.diffusion_shape","distance",("empirical_set",)*2,"scalar",dg.diffusion_distance,note="W1 of within-cloud diffusion distances")
+replace_planned("dist.local_mmd","distance",("empirical_set",)*2,"scalar",dg.local_mmd,note="Fixed anchor localized normalized weighted kernel means")
+replace_planned("interaction.conditional_independence","interaction",("paired_matrix","paired_matrix","scalar_sample"),"test_result",dg.conditional_independence,note="Standalone exact-stratum conditional permutation test")
+register("repr.gaussian_copula_correlation","representation",("empirical_set",),"spd",dg.gaussian_copula_correlation,note="Shrinkage normal-score rank correlation")
+replace_planned("fusion.copula_fusion","fusion",("probability","spd"),"scalar",dg.copula_fusion,note="Standalone Gaussian copula density correction; calibrated CDFs required")
+replace_planned("fusion.bayesian_averaging","fusion",("log_densities","log_weights"),"scalar",dg.bayesian_averaging,note="Standalone normalized log mixture; valid supplied predictive densities required")
