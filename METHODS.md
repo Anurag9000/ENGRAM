@@ -316,3 +316,7 @@ Added vector-domain SimCLR (symmetric NT-Xent), MoCo (EMA key encoder and FIFO n
 ## Additional multiview clustering controls
 
 Integrated fixed-K product-of-experts (conditional independent Gaussian view emissions), a normalized mixture-of-experts with component-specific expert weights and fixed broad Gaussian backgrounds in inactive views, repeated base-partition evidence accumulation using average linkage on coassociation dissimilarity, aligned supra-graph multiplex spectral clustering, and a Pareto-shortlist multiobjective centroid heuristic. All use `multiview-offline`. The mixture density remains defined on the full joint observation; unlike averaging marginal log likelihoods, expert choices share a common observation space. None is causal online inference or a global Pareto optimum certificate.
+
+## Fixed-landmark online spectral control and incremental projection
+
+Added causal fixed-prefix normalized-kernel Nyström embedding with online K-means, checkpointable landmark/basis/prototype state and explicit warmup abstention. Landmark fit uses only previously consumed observations; historical predictions are not rewritten. This is a fixed-K comparator, not an evolving full-graph spectral algorithm. Added sklearn IncrementalPCA fitting over supplied ordered batches, connected-kNN geodesic quantile signatures and quantized two-part diagonal Gaussian codelength approximation. Independent local PCA coordinate systems are not implicitly aligned, and the codelength is not universal MDL.

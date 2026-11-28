@@ -73,3 +73,4 @@ jobs:
       - run: python run.py subspace --config configs/latent_features.json --algorithm clique --params '{"max_order":2,"bins":4,"density":0.1}'
       - run: python run.py detect --config configs/detector_graph.json
       - run: python run.py multiview-offline --config configs/multiview.json --algorithm mixture_experts --params '{"k":5,"iterations":5}'
+      - run: python run.py train --config configs/spectral_landmarks.json

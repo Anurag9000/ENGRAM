@@ -698,3 +698,10 @@ for name,fn in EXPERT_MULTIVIEW.items():
     # The original MULTIVIEW loop already registered these offline names.
     if "offline."+name not in METHODS:
         register("offline."+name,"cluster",("aligned_vector_views",),"partition",fn,mode="offline",note="Aligned bounded multiview control")
+
+from .online_spectral import OnlineSpectral
+register("cluster.spectral_online_landmarks","cluster",("vector",),"assignment",mode="online",note="Fixed-prefix Nyström embedding with online K-means; broader evolving-graph spectral target remains")
+from . import incremental_projection as ip
+replace_planned("repr.incremental_pca","representation",("empirical_set",),"empirical_set",ip.incremental_pca,note="Incremental SVD over supplied batches; final local coordinate transform")
+register("repr.manifold_geodesic_signature","representation",("empirical_set",),"vector",ip.manifold_signature,note="Fixed quantile signature of connected kNN geodesic geometry")
+register("stat.mdl_quantized_gaussian","statistic",("empirical_set",),"scalar",ip.gaussian_mdl_quantized,note="Quantized diagonal Gaussian two-part approximation, not universal MDL")
