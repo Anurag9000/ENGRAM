@@ -547,3 +547,11 @@ from .graph_blocks import ALGORITHMS as BLOCKS
 for name,fn in BLOCKS.items():
     METHODS.pop("cluster."+name,None)
     register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Bounded transductive control; see METHODS.md for graph/likelihood conventions")
+
+from . import neural_probes_extra as ne
+for name in ne.FORWARD_SOURCES+ne.DERIVATIVE_SOURCES:
+    METHODS.pop("obs."+name,None)
+    register("obs."+name,"observable",("model","input"),"tensor",mode="probe",note="Explicit supported module/token contracts; DINO attention verifies reconstructed output")
+replace_planned("obs.nngp","observable",("empirical_set",),"psd",ne.relu_nngp,note="Analytic infinite-width fully connected ReLU kernel; not a DINO NNGP")
+replace_planned("obs.higher_derivative","observable",("scalar_function","input","direction"),"scalar",ne.directional_derivative,note="Directional derivative order 1-5 by default, also parameter_higher_derivative view")
+replace_planned("obs.optimizer_dynamics","observable",("functional_model","parameters"),"vector",ne.virtual_optimizer,note="Single virtual SGD/momentum/RMSProp/Adam step; supplied state; no actual trajectory")

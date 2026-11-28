@@ -61,7 +61,7 @@ def directional_third(fn,x,direction):
 
 
 PARAMETER_SOURCES=("parameter_ntk","parameter_ggn","parameter_jacobian_spectrum",
-                   "parameter_feature_fisher","parameter_virtual_update","parameter_third")
+                   "parameter_feature_fisher","parameter_virtual_update","parameter_third","parameter_optimizer","parameter_higher_derivative")
 
 def feature_parameter_probe(model,x,spec,forward_kind="standard"):
     """Exact selected-coordinate geometry of a fixed feature output map.
@@ -113,7 +113,11 @@ def feature_parameter_probe(model,x,spec,forward_kind="standard"):
         value=parameter_fisher(f,theta,cap,spec.get("max_classes",128))
     elif source=="parameter_virtual_update":
         value=virtual_update(f,loss,theta,spec.get("step_size",.001))
+    elif source=="parameter_optimizer":
+        from .neural_probes_extra import virtual_optimizer
+        value=virtual_optimizer(f,loss,theta,**spec.get("optimizer",{}))
     else:
+        from .neural_probes_extra import directional_derivative
         d=_rademacher(theta,spec.get("seed",42));d=d/d.norm()
-        value=directional_third(lambda z:loss(f(z)),theta,d).reshape(1)
+        value=directional_derivative(lambda z:loss(f(z)),theta,d,order=spec.get("order",3) if source=="parameter_higher_derivative" else 3).reshape(1)
     return value.detach().cpu().double().numpy(),""

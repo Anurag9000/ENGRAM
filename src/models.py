@@ -50,6 +50,19 @@ class DINO:
         x=self.preprocess(np.asarray(image)[None])
         from .parameter_geometry import PARAMETER_SOURCES,feature_parameter_probe
         if source in PARAMETER_SOURCES:return feature_parameter_probe(self.model,x,spec,"dino")
+        from .neural_probes_extra import FORWARD_SOURCES,module_probe,attention_probability_gradient,token_parameter_gradients
+        if source in FORWARD_SOURCES:
+            def rows(a):
+                if a.ndim!=3 or a.shape[0]!=1:raise ValueError("Expected ViT token rows")
+                return a[0],"vit_tokens"
+            return module_probe(self.model,self.model.forward_features,x,spec,rows)
+        if source=="attention_gradient":
+            from .objectives import pair_objective,augment_input
+            f=lambda z:self.model.forward_features(z)["x_norm_clstoken"]
+            with torch.no_grad():target=f(augment_input(x,spec.get("augmentation"))).detach()
+            return attention_probability_gradient(self.model,f,x,spec,lambda y:pair_objective(y,target,spec.get("objective")).sum())
+        if source=="per_token_gradient":
+            return token_parameter_gradients(self.model,lambda z:self.model.forward_features(z)["x_norm_patchtokens"],x,spec)
         if source in ("patch_tokens","cls_token","register_tokens"):
             with torch.no_grad():
                 f=self.model.forward_features(x)

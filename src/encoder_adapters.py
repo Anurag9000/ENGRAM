@@ -63,6 +63,8 @@ class LocalEncoder:
         x=self.preprocess(np.asarray(image)[None])
         from .parameter_geometry import PARAMETER_SOURCES,feature_parameter_probe
         if source in PARAMETER_SOURCES:return feature_parameter_probe(self.model,x,spec)
+        from .neural_probes_extra import FORWARD_SOURCES,module_probe
+        if source in FORWARD_SOURCES:return module_probe(self.model,self.model,x,spec,self._rows)
         if source in ("activation","preactivation","firing_mask","topk_activation","cnn_channel_gram","cnn_spatial_gram"):
             values=[];layer=self.model.get_submodule(spec["module"])
             h=layer.register_forward_pre_hook(lambda m,a:values.append(a[0].detach())) if source=="preactivation" else layer.register_forward_hook(lambda m,a,o:values.append(o.detach()))
