@@ -44,11 +44,11 @@ def output_kind(spec,model):
             if model!="window": raise ValueError("Window source only for regime runner")
             return "empirical_set"
         if model in ("resnet_ssl","vit_ssl"):
-            supported=("embedding","raw_vector","raw_pixels","activation","preactivation","firing_mask","topk_activation","activation_gradient","preactivation_gradient","gradient_times_activation","consistency_loss","input_gradient","parameter_gradient","gradient_times_weight","layer_gradient_flow")
+            supported=("embedding","raw_vector","raw_pixels","activation","preactivation","firing_mask","topk_activation","activation_gradient","preactivation_gradient","gradient_times_activation","consistency_loss","auxiliary_loss","input_gradient","parameter_gradient","gradient_times_weight","layer_gradient_flow")
             if source in ("cnn_channel_gram","cnn_spatial_gram") and model=="resnet_ssl":return "psd"
             if source not in supported:raise ValueError("Unsupported local encoder source "+source)
         if source not in ("embedding","raw_vector","raw_pixels","activation","preactivation","patch_tokens",
-            "cls_token","register_tokens","parameter_gradient","input_gradient","consistency_loss","attention","qkv",
+            "cls_token","register_tokens","parameter_gradient","input_gradient","consistency_loss","auxiliary_loss","attention","qkv",
             "activation_gradient","preactivation_gradient","gradient_times_activation","hessian_trace","hessian_spectrum",
             "jacobian_frobenius","integrated_gradients","perturbation_response","firing_mask","topk_activation","gradient_times_weight","layer_gradient_flow","qkv_gradient"):
             raise ValueError("Unknown view source "+source)
@@ -57,7 +57,7 @@ def output_kind(spec,model):
         return {"embedding":"vector","raw_vector":"vector","raw_pixels":"empirical_set",
                 "activation":"empirical_set","preactivation":"empirical_set","patch_tokens":"empirical_set",
                 "cls_token":"vector","register_tokens":"empirical_set","parameter_gradient":"vector",
-                "input_gradient":"vector","consistency_loss":"vector","attention":"matrix","qkv":"empirical_set",
+                "input_gradient":"vector","consistency_loss":"vector","auxiliary_loss":"vector","attention":"matrix","qkv":"empirical_set",
                 "activation_gradient":"empirical_set","preactivation_gradient":"empirical_set","gradient_times_activation":"empirical_set",
                 "hessian_trace":"vector","hessian_spectrum":"vector","jacobian_frobenius":"vector",
                 "integrated_gradients":"vector","perturbation_response":"vector","firing_mask":"empirical_set","topk_activation":"empirical_set",

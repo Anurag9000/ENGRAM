@@ -86,18 +86,18 @@ class DINO:
             return a[0].cpu().numpy(),"vit_tokens"
         if source in ("activation_gradient","preactivation_gradient","gradient_times_activation",
                       "hessian_trace","hessian_spectrum","jacobian_frobenius","integrated_gradients","perturbation_response","qkv_gradient"):
-            from .objectives import consistency
+            from .objectives import pair_objective,augment_input
             from . import neural_geometry as ng
             from .representations import countsketch
             # Fixed detached augmented reference; derivative is with respect to
             # the original observation only, unlike symmetric consistency probes.
             with torch.no_grad():
-                target=self.model.forward_features(x.flip(-1))["x_norm_clstoken"].detach()
+                target=self.model.forward_features(augment_input(x,spec.get("augmentation")))["x_norm_clstoken"].detach()
             f=lambda z:self.model.forward_features(z)["x_norm_clstoken"]
-            loss=lambda z:consistency(f(z),target).sum()
+            loss=lambda z:pair_objective(f(z),target,spec.get("objective")).sum()
             if source in ("activation_gradient","preactivation_gradient","gradient_times_activation","qkv_gradient"):
                 a,g=ng.activation_gradient(self.model,f,x,spec["module"],
-                                            lambda out:consistency(out,target).sum(),pre=source=="preactivation_gradient")
+                                            lambda out:pair_objective(out,target,spec.get("objective")).sum(),pre=source=="preactivation_gradient")
                 if a.ndim!=3 or a.shape[0]!=1:raise ValueError("Expected token-valued module")
                 out=a*g if source=="gradient_times_activation" else g
                 if source=="qkv_gradient":
@@ -122,8 +122,8 @@ class DINO:
             arr=out.detach().cpu().float().numpy()
             if "sketch" in spec:arr=countsketch(arr,spec["sketch"],spec.get("seed",0))
             return arr,""
-        if source in ("consistency_loss","input_gradient","parameter_gradient","gradient_times_weight","layer_gradient_flow"):
-            from .objectives import consistency
+        if source in ("consistency_loss","auxiliary_loss","input_gradient","parameter_gradient","gradient_times_weight","layer_gradient_flow"):
+            from .objectives import pair_objective,augment_input
             from .representations import countsketch
             selected=[]; old=[]
             if source=="input_gradient": x=x.detach().requires_grad_(True)
@@ -136,9 +136,10 @@ class DINO:
             try:
                 # Fixed deterministic horizontal flip, no labels and no updates.
                 a=self.model.forward_features(x)["x_norm_clstoken"]
-                b=self.model.forward_features(x.flip(-1))["x_norm_clstoken"]
-                loss=consistency(a,b).sum()
-                if source=="consistency_loss": return np.array([float(loss.detach().cpu())]),""
+                b=self.model.forward_features(augment_input(x,spec.get("augmentation")))["x_norm_clstoken"]
+                if spec.get("detach_target",False):b=b.detach()
+                loss=pair_objective(a,b,spec.get("objective")).sum()
+                if source in ("consistency_loss","auxiliary_loss"): return np.array([float(loss.detach().cpu())]),""
                 gs=torch.autograd.grad(loss,[x] if source=="input_gradient" else selected)
                 if source=="layer_gradient_flow":return np.array([float(g.norm().detach().cpu()) for g in gs]),""
                 if source=="gradient_times_weight":gs=[g*p for g,p in zip(gs,selected)]

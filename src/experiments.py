@@ -295,6 +295,12 @@ def run(cfg,resume=None):
             "runtime_this_invocation_s":time.perf_counter()-began,
             "official_test_evaluated":False,
             "process_resources_before":before_resources,"process_resources_after":resource_snapshot(cfg.get("device","cpu"))}
+        if isinstance(learner,IndexedEngram):
+            details=[json.loads(event["structural_detail"]) for event in events]
+            queried=[v for v in details if "retrieved" in v];audits=[v["audit_match"] for v in details if "audit_match" in v]
+            summary["index_diagnostics"]={"queries":len(queried),"mean_retrieved":float(np.mean([v["retrieved"] for v in queried])) if queried else None,
+                "fallback_fraction":float(np.mean([v["fallback"] for v in queried])) if queried else None,
+                "audits":len(audits),"audit_assignment_agreement":float(np.mean(audits)) if audits else None}
         if cfg.get("eval",{}).get("label_free_selection",False):
             summary["label_free_selection"]=reconstruction_score(learner,cx,x[cal],dx,x[dev])
         assert before==fingerprint(learner.snapshot())

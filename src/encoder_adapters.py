@@ -55,7 +55,7 @@ class LocalEncoder:
         raise ValueError("Select spatial/token-valued module")
     def probe(self,image,spec):
         import torch
-        from .objectives import consistency
+        from .objectives import pair_objective,augment_input
         from .neural_geometry import activation_gradient
         from .representations import countsketch
         source=spec["source"]
@@ -81,13 +81,13 @@ class LocalEncoder:
                     a=a@a.T/a.shape[1]
                 align=""
             return a.cpu().numpy(),align
-        with torch.no_grad():target=self.model(x.flip(-1)).detach()
-        objective=lambda y:consistency(y,target).sum()
+        with torch.no_grad():target=self.model(augment_input(x,spec.get("augmentation"))).detach()
+        objective=lambda y:pair_objective(y,target,spec.get("objective")).sum()
         if source in ("activation_gradient","preactivation_gradient","gradient_times_activation"):
             a,g=activation_gradient(self.model,self.model,x,spec["module"],objective,pre=source=="preactivation_gradient")
             z,align=self._rows(a*g if source=="gradient_times_activation" else g)
             return z.cpu().numpy(),align
-        if source=="consistency_loss":return np.array([float(objective(self.model(x)).detach().cpu())]),""
+        if source in ("consistency_loss","auxiliary_loss"):return np.array([float(objective(self.model(x)).detach().cpu())]),""
         if source in ("input_gradient","parameter_gradient","gradient_times_weight","layer_gradient_flow"):
             selected=[];old=[]
             if source=="input_gradient":x=x.detach().requires_grad_(True)

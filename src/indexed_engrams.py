@@ -40,7 +40,7 @@ class ProjectionIndex:
         for table,key in zip(self.buckets,self.hash(x)):ids.update(table.get(key,()))
         return sorted(ids)
 
-class IndexedEngram(Engram):
+class IndexedEngram:
     MODES=("indexed_dp_means","indexed_hybrid")
     def __init__(self,mode="indexed_hybrid",index_tables=8,index_projections=3,index_width=.5,
                  index_seed=42,audit_every=100,**kwargs):
@@ -68,10 +68,9 @@ class IndexedEngram(Engram):
     def predict(self,x,allow_new=True):
         x=self.inner.prepare(x)
         if not self.components:return self.inner.predict(x,allow_new)
-        ids=self.index.query(x);n=len(self.components);p=self.params
+        ids=self.index.query(x);p=self.params
         if ids:
-            best=min(ids,key=lambda k:(self.inner._score(x,self.components[k]),k))
-            score=self.inner._score(x,self.components[best])
+            score,best=min((self.inner._score(x,self.components[k]),k) for k in ids)
         else:best=None;score=None
         fallback=not ids or (allow_new and score>p["penalty"])
         if fallback:a=self.inner.predict(x,allow_new)

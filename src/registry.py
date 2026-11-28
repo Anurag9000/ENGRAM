@@ -428,3 +428,8 @@ from .indexed_engrams import IndexedEngram,ProjectionIndex
 for name in IndexedEngram.MODES:
     register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="P-stable LSH shortlist with exact reranking and full novelty fallback")
 replace_planned("memory.approximate_index","memory",("component_vectors",),"candidate_ids",ProjectionIndex,note="Incrementally updated Euclidean projection hash index, integrated geometric Engram")
+
+from .objectives import pair_objective,augment_input
+register("obs.auxiliary_loss","observable",("model","input"),"vector",mode="probe",note="Configurable pointwise label-free pair objective")
+for name in ("cosine","mse","l1","huber","feature_kl","feature_js","feature_cross_entropy"):
+    register("objective."+name,"objective",("batched_features","batched_features"),"loss",partial(pair_objective,spec={"id":name,"categorical_feature":True} if name.startswith("feature_") else {"id":name}),note="Synthetic feature probabilities only for categorical variants")
