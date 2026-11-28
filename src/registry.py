@@ -720,3 +720,19 @@ for name in ("rnn_hidden","lstm_gate","gate_route","gnn_message","moe_route","sp
     METHODS.pop("obs."+name,None)
     register("obs."+name,"observable",("model","input"),"tensor",mode="probe",note="Integrated structured-model observable; declared within-row axes")
     _optional("torch","obs."+name)
+
+from . import neural_discrepancies as nd
+for name in ("deep_mmd","neural_ipm"):
+    replace_planned("dist."+name,"distance",("empirical_set",)*2,"scalar",getattr(nd,name),note="Fixed-feature MMD or held-out fitted bounded neural critic; see METHODS.md")
+_optional("torch","dist.neural_ipm")
+for name in ("flow_density","score_model"):
+    replace_planned("repr."+name,"representation",("empirical_set",),"vector" if name=="flow_density" else "empirical_set",getattr(nd,name),note="Frozen local model checkpoint; standalone model evaluation")
+    _optional("torch","repr."+name)
+replace_planned("interaction.virtual_intervention","interaction",("functional_model","input","perturbation"),"tensor",nd.virtual_intervention,note="Standalone controlled finite response")
+_optional("torch","interaction.virtual_intervention")
+replace_planned("interaction.cross_model_alignment","interaction",("paired_matrix",)*2,"scalar",nd.cross_model_alignment,note="Held-out orthogonal alignment residual, equal feature width")
+replace_planned("interaction.hypergraph_interaction","interaction",("paired_matrix",)*2,"vector",nd.hypergraph_interaction,note="Aligned joint hyperedge incidence; supports additional views")
+replace_planned("obs.attribution","observable",("scalar_function","input"),"tensor",ng.integrated_gradients,note="Integrated gradients attribution; existing DINO source integrated_gradients")
+_optional("torch","obs.attribution")
+from .temporal_models import PredictableBettingE
+replace_planned("temporal.e_process","temporal",("scalar_stream",),"log_evidence",PredictableBettingE,note="Predictable two-sided bounded-mean betting martingale")

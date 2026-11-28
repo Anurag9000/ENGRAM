@@ -112,3 +112,27 @@ class GaussianHMMEvidence:
         lp=prior-.5*np.sum(np.log(2*np.pi*self.var)+(x-self.means)**2/self.var,axis=1)
         norm=float(logsumexp(lp));self.logp=lp-norm;self.n+=1
         return -norm
+
+
+class PredictableBettingE:
+    """Two-sided bounded-mean betting martingale with predictable adaptive bets.
+
+    For E[X_t | past]=mean0, X_t in [0,1], each factor has conditional
+    expectation one. Bets depend only on previous observations, are clipped
+    strictly inside nonnegative-wealth bounds, and are never reset implicitly.
+    Returns log of an equally weighted mixture of two wealth processes.
+    """
+    def __init__(self,mean0=.5,ridge=1.,fraction=.9):
+        if not 0<mean0<1 or ridge<=0 or not 0<fraction<1:raise ValueError("Interior mean, positive ridge and fraction in (0,1)")
+        self.mean0=mean0;self.ridge=ridge;self.fraction=fraction;self.reset()
+    def reset(self):
+        self.s=0.;self.q=self.ridge;self.log_wealth=np.zeros(2)
+    def update(self,x):
+        x=float(x)
+        if not 0<=x<=1:raise ValueError("Bounded observations")
+        z=x-self.mean0
+        pos=min(self.fraction/self.mean0,max(0.,self.s/self.q))
+        neg=max(-self.fraction/(1-self.mean0),min(0.,self.s/self.q))
+        self.log_wealth+=np.log1p(np.array([pos,neg])*z)
+        self.s+=z;self.q+=z*z
+        return float(logsumexp(self.log_wealth)-np.log(2))

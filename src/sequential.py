@@ -87,6 +87,9 @@ def detector(spec):
     if name in extra:return extra[name](**spec)
     from .temporal_models import KSWINScore,CrosierCUSUM,BoundedMeanE,BoundedMeanCS,LinearGaussianInnovation,GaussianHMMEvidence
     monitors={"kswin_score":KSWINScore,"mcusum":CrosierCUSUM,"bounded_mean_e":BoundedMeanE,"confidence_sequence":BoundedMeanCS,"state_space_detector":LinearGaussianInnovation,"hmm_detector":GaussianHMMEvidence}
+    if name=="e_process":
+        from .temporal_models import PredictableBettingE
+        return PredictableBettingE(**spec)
     if name in monitors:return monitors[name](**spec)
     from .drift_adapters import ADWIN,KSWIN,GraphChange
     native={"adwin":ADWIN,"kswin":KSWIN,"graph_change":GraphChange}
