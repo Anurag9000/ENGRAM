@@ -1,0 +1,49 @@
+{
+  "name": "core50_session",
+  "seed": 42,
+  "device": "cuda",
+  "data": {
+    "dataset": "core50",
+    "root": "data/core50_128x128",
+    "stride": 5,
+    "label_level": "object",
+    "partition_seed": 42,
+    "development_session": 9,
+    "calibration_session": 11,
+    "stream_n": 12000,
+    "development_n": 2000,
+    "calibration_n": 2000
+  },
+  "stream": {
+    "kind": "session_order",
+    "checkpoint_every": 1000
+  },
+  "model": {
+    "id": "dinov2_vitb14_reg",
+    "repo": "facebookresearch/dinov2",
+    "revision": "7764ea0f912e53c92e82eb78a2a1631e92725fc8",
+    "allow_download": false
+  },
+  "transforms": [
+    {
+      "id": "transform.identity",
+      "params": {}
+    }
+  ],
+  "cluster": {
+    "mode": "hybrid",
+    "penalty": 0.4,
+    "exemplar_weight": 0.15,
+    "exemplars": 5,
+    "max_state_bytes": 268435456
+  },
+  "eval": {
+    "soft": false
+  },
+  "cache": {
+    "enabled": true,
+    "root": "cache",
+    "batch_size": 16
+  },
+  "output": "runs"
+}

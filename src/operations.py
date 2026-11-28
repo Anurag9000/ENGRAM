@@ -73,7 +73,11 @@ def evaluate(path,split="development"):
         if result.exists(): return read(result)
         # Verify training data and the model first. The test split is opened only here.
         _,_,_,transform=verify_data(root,cfg)
-        p=cfg["data"]; x,y=official_test(p["dataset"],p.get("root","data"),False)
+        p=cfg["data"]
+        if p["dataset"]=="core50":
+            from .core50 import load_core50
+            x,y,_=load_core50(p["root"],test=True,stride=p.get("stride",5),label_level=p.get("label_level","object"))
+        else:x,y=official_test(p["dataset"],p.get("root","data"),False)
         z=[transform(v) for v in x]
     else:
         if split not in ("development","calibration"): raise ValueError("Unknown split")

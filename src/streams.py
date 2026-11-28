@@ -33,6 +33,19 @@ def order_indices(ids,labels,kind="iid",seed=42):
             w*=np.array([bool(g) for g in groups]);w/=w.sum()
             j=int(rng.choice(len(groups),p=w));result.append(groups[j].pop())
         return np.array(result)
+    if kind=="prior_shift":
+        # Change class sampling probabilities without replacing/duplicating IDs.
+        result=[];n=len(ids)
+        for t in range(n):
+            favored=0 if t<n//2 else len(groups)-1
+            w=np.ones(len(groups));w[favored]=8.;w*=np.array([bool(g) for g in groups]);w/=w.sum()
+            result.append(groups[int(rng.choice(len(groups),p=w))].pop())
+        return np.asarray(result,int)
+    if kind=="support_disappearance":
+        # One group is absent in the middle and recurs at the end.
+        first,late=np.array_split(groups[0],2)
+        middle=rng.permutation([v for g in groups[1:] for v in g])
+        return np.r_[first,middle,late].astype(int)
     if kind=="rare_bursts":
         # Release a subset of each class late; no duplication or omitted IDs.
         delayed=[];normal=[]

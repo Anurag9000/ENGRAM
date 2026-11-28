@@ -216,3 +216,7 @@ These use finite rolling graph state and explicit incremental update/maintenance
 - `configs/clustree.json`: bounded anytime CF tree; deterministic visit budgets, buffered insertions and idle refinement (not wall-clock original scheduler).
 
 - `configs/adaptive_view_selection.json`: causal anchor plus cost-budgeted optional view acquisition; unselected stream expressions are not evaluated. Relative acquisition costs are declared; evaluator extraction is independent. Periodic exploration and past anchor-agreement margins guide selection, with masked per-component banks and no label feedback.
+
+### Additional visual benchmark
+
+Provision the CORe50 RGB dataset locally at data/core50_128x128 (https://vlomonaco.github.io/core50/), then inspect configs/core50_session.json and use the central train command. Development and calibration use distinct complete training sessions; official held-out sessions are accessed only through locked evaluation. The configuration is an ENGRAM-specific session stream, not official scenario reproduction. No automatic CORe50 download is performed.

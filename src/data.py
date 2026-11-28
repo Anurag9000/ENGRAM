@@ -37,6 +37,12 @@ def apply_shift(x,ids,kind="none",seed=42,strength=.5):
     Probe sets stay clean. Return a separate array; no label or boundary exposed.
     """
     if kind=="none":return x
+    if kind=="mixed_vector":
+        # Ordered stages use independent RNGs and affect stream rows only.
+        out=x
+        for i,k in enumerate(("mean","covariance_rotation","heavy_tail","missing_zero")):
+            out=apply_shift(out,ids,k,seed+i,min(strength,1.) if k=="missing_zero" else strength)
+        return out
     if strength<0 or not np.isfinite(strength):raise ValueError("Nonnegative finite shift strength")
     previous=None
     rng=np.random.default_rng(seed);out=x.copy()
@@ -73,6 +79,9 @@ def apply_shift(x,ids,kind="none",seed=42,strength=.5):
                 rho=min(.99,amount)
                 z=a if previous is None else (1-rho)*a+rho*previous
                 previous=z.copy()
+        elif kind=="support_expansion":
+            if a.ndim!=1:raise ValueError("Support expansion needs vector")
+            z=a.copy();z[-1]+=amount*float(rng.choice([-1.,1.]))
         elif kind=="covariance_rotation":
             if a.ndim!=1 or len(a)<2:raise ValueError("Rotation needs vector")
             z=a.copy();theta=amount*np.pi

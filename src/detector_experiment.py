@@ -24,6 +24,7 @@ def run_detector(cfg):
                 a=rng.normal(size=(h,dim))
                 for i in range(1,h):a[i]=rho*a[i-1]+np.sqrt(1-rho*rho)*a[i]
             elif null=="uniform":a=rng.uniform(size=(h,dim))
+            elif null=="rademacher":a=rng.choice([-1.,1.],size=(h,dim))
             else:raise ValueError("Unknown null")
             if shift:
                 kind=cfg.get("shift","mean")
@@ -34,6 +35,14 @@ def run_detector(cfg):
                     r=cfg.get("correlation",.8)
                     if not -1<r<1:raise ValueError("Correlation out of bounds")
                     a[change:,1]=r*a[change:,0]+np.sqrt(1-r*r)*a[change:,1]
+                elif kind=="parity":
+                    if null!="rademacher" or dim<3:raise ValueError("Parity shift requires at least three Rademacher coordinates")
+                    a[change:,-1]=np.prod(a[change:,:-1],axis=1)
+                elif kind=="tail":
+                    if null!="gaussian":raise ValueError("Matched variance tail shift requires Gaussian null")
+                    df=cfg.get("df",5.)
+                    if df<=2:raise ValueError("Finite variance requires df>2")
+                    a[change:]=rng.standard_t(df,size=(h-change,dim))*np.sqrt((df-2)/df)
                 else:raise ValueError("Unknown shift")
                 if null=="uniform":a=np.clip(a,0,1)
             yield a[:,0] if dim==1 else a
