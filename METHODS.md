@@ -432,3 +432,7 @@ The optional heldout_vector structural policy adds fixed-bandwidth per-view bias
 ## Typed observation provenance
 
 The view extractor now exposes typed observations with actual rank/axis metadata, sample IDs and time range when supplied, model identity, fit scope, normalization where defined and expression provenance. Current uncached sample-stream and window paths supply their IDs; learners still receive numerical values only. Cross-observation pairing explicitly rejects mismatched row IDs, sample IDs or times. Cached legacy array paths remain numeric-only rather than inventing row alignment. Registry list exposes structured contract fields; core contracts are populated and unknown metadata is explicitly null. This is a contract foundation, not a claim every method has complete metadata.
+
+## Evaluator-only semantic discovery proxies and lineage metrics
+
+Opt-in stream_discovery evaluates recorded pre-update novelty against semantic first arrival (explicitly a proxy, not local-mode truth), birth-linked class discovery coverage/delay, recurrence-gap identity reuse, and survival of explicit merge/split/retire lineage. Extra births within a semantic class are not automatically errors. Labels are read only by the evaluator after streaming; the raw prequential trace remains unlabeled. Unsupported structural-event contracts are not claimed as full lineage coverage. Campaigns now freeze nested base configurations and reject changed code at execution. Environment manifests include optional statistical library versions.

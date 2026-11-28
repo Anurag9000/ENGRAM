@@ -42,6 +42,7 @@ from .utils import atomic_json,fingerprint,array_hash,seed_all,environment
 from .calibration import fit_mapping,predict_labels
 from .evaluation import clustering,semantic,probe_intrinsic,calibration_diagnostics
 from .continual_metrics import CheckpointEvaluator
+from .stream_evaluation import evaluate_stream
 from .selection import reconstruction_score
 from .resource_metrics import resource_snapshot
 from .provenance import code_identity,capture_rng,restore_rng,check_identity
@@ -431,6 +432,9 @@ def run(cfg,resume=None,stop_after=None):
             "runtime_this_invocation_s":time.perf_counter()-began,
             "official_test_evaluated":False,
             "process_resources_before":before_resources,"process_resources_after":resource_snapshot(cfg.get("device","cpu"))}
+        if cfg.get("eval",{}).get("stream_discovery",False):
+            final_ids=[getattr(c,"id",c) for c in learner.components]
+            summary["stream_discovery_evaluator_only"]=evaluate_stream(events,y,final_ids,cfg["eval"].get("recurrence_gap",50))
         if cfg.get("eval",{}).get("extended_metrics",False):
             summary["development"]["intrinsic"]=probe_intrinsic(learner,dx,seed=cfg["seed"])
             summary["development"]["calibration_diagnostics"]=calibration_diagnostics(learner,dx,y[dev],readout,cfg["eval"].get("soft",False))

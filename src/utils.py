@@ -54,7 +54,9 @@ def environment():
     import importlib.metadata as md
     import subprocess
     versions = {}
-    for name in ("numpy", "scipy", "scikit-learn", "torch", "torchvision", "matplotlib"):
+    for name in ("numpy", "scipy", "scikit-learn", "torch", "torchvision", "matplotlib", "Pillow",
+                 "POT", "river", "networkx", "igraph", "leidenalg", "ripser", "persim", "hdbscan",
+                 "datasketches", "tensorly", "PyWavelets", "statsmodels", "arch", "diptest", "umap-learn"):
         try:
             versions[name] = md.version(name)
         except md.PackageNotFoundError:

@@ -852,7 +852,7 @@ def method_contract(m):
     if m.id in ("dist.l1","dist.l2","dist.angular","dist.l2sq","dist.cosine"):
         info.update(observation_unit="object_pair",required_axes=["feature"],minimum_support=1,
                     label_requirement="none",fit_scope="stateless",symmetry=True,
-                    metric=m.id in ("dist.l1","dist.l2","dist.angular"),estimator="exact_formula",
+                    metric=m.id in ("dist.l1","dist.l2"),estimator="exact_formula",
                     cost_tier="linear_feature_dimension",provenance="src/divergences.py")
     if m.id in ("cluster.dp_means","cluster.hybrid","cluster.dp_gmm","cluster.dp_vmf"):
         info.update(observation_unit="sample",required_axes=["feature"],minimum_support=1,

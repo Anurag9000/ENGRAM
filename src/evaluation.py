@@ -35,6 +35,7 @@ def semantic(y,pred):
     recall=metrics.recall_score(y,pred,labels=labels,average=None,zero_division=0)
     return {"accuracy":float(np.mean(y==pred)),"coverage":float(np.mean(pred!=-1)),
             "macro_f1":float(metrics.f1_score(y,pred,labels=labels,average="macro",zero_division=0)),
+            "micro_f1":float(metrics.f1_score(y,pred,average="micro",zero_division=0)),
             "balanced_accuracy":float(recall.mean()),"worst_class":float(recall.min()),
             "worst_three_class_mean":float(np.sort(recall)[:3].mean()),
             "selective_accuracy":float(np.mean(y[pred!=-1]==pred[pred!=-1])) if np.any(pred!=-1) else None,

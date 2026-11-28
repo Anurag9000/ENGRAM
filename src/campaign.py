@@ -14,6 +14,7 @@ import json,math,os,subprocess,sys
 from .utils import fingerprint,atomic_json
 from .design import assign,estimate
 from .registry import METHODS,availability,resolve
+from .provenance import code_identity
 
 COMMANDS={"train","offline","deep-image","regime","detect","particles","latent","subspace","multiview-offline","reproduce","train-auxiliary"}
 
@@ -41,7 +42,10 @@ def inspect_job(command,cfg,algorithm=None,params=None):
         from .deep_image import METHODS as names
         if algorithm not in names:raise ValueError("Unknown image algorithm")
         if cfg.get("data",{}).get("dataset") not in ("synthetic_images","cifar10","cifar100"):raise ValueError("Unsupported image data")
+    elif command in ("regime","particles"):validate(cfg["base"])
     elif not isinstance(cfg,dict):raise ValueError("Expected configuration object")
+    if params and command not in ("offline","latent","subspace","multiview-offline"):raise ValueError("Command does not accept --params")
+    if algorithm and command not in ("offline","deep-image","subspace","multiview-offline"):raise ValueError("Command does not accept --algorithm")
     ids=method_ids(cfg)
     if algorithm:
         name=("offline." if command!="deep-image" else "cluster.")+algorithm
@@ -75,6 +79,7 @@ def plan(spec,output):
             row={"ordinal":attempted,"stage":name,"command":command,"values":v,"algorithm":algo,"params":params}
             try:
                 cfg=assign(base,v)
+                if command in ("regime","particles") and isinstance(cfg.get("base"),str):cfg["base"]=read(cfg["base"])
                 key_cfg=deepcopy(cfg);key_cfg.pop("output",None);key_cfg.pop("name",None)
                 key=fingerprint([command,key_cfg,algo,params]);row["job_id"]=key
                 if key in seen:row["status"]="deduplicated"
@@ -87,7 +92,7 @@ def plan(spec,output):
             except (ValueError,KeyError,TypeError,ImportError,MemoryError) as e:
                 row.update(status="rejected",reason=str(e))
             rows.append(row)
-    ledger={"schema_version":1,"spec_hash":fingerprint(spec),"nominal":nominal,"scanned":attempted,
+    ledger={"schema_version":1,"spec_hash":fingerprint(spec),"code_hash":code_identity(),"nominal":nominal,"scanned":attempted,
             "unscanned":nominal-attempted,"counts":dict(Counter(r["status"] for r in rows)),"jobs":rows,
             "note":"Exact only for declared finite axes and syntactic deduplication; no mathematical-equivalence or runtime-feasibility guarantee."}
     atomic_json(root/"spec.json",spec);atomic_json(root/"ledger.json",ledger)
@@ -96,6 +101,7 @@ def plan(spec,output):
 def execute(output,max_jobs=None,retry=False):
     root=Path(output);p=root/"ledger.json";ledger=read(p)
     if fingerprint(read(root/"spec.json"))!=ledger["spec_hash"]:raise ValueError("Campaign specification changed")
+    if ledger["code_hash"]!=code_identity():raise ValueError("Campaign code changed; create a new ledger")
     if max_jobs is not None and (not isinstance(max_jobs,int) or max_jobs<1):raise ValueError("Invalid job limit")
     def save():
         ledger["counts"]=dict(Counter(r["status"] for r in ledger["jobs"]))
@@ -113,10 +119,10 @@ def execute(output,max_jobs=None,retry=False):
         if command=="reproduce":cfg["features"]["output"]=cfg["output"]
         if command=="regime":
             # The regime runner resolves a nested base config file.
-            base=read(cfg["base"]);base["output"]=cfg["output"]
+            base=deepcopy(cfg["base"]);base["output"]=cfg["output"]
             atomic_json(attempt/"base.json",base);cfg["base"]=str((attempt/"base.json").resolve())
         if command=="particles":
-            base=read(cfg["base"]);base["output"]=cfg["output"]
+            base=deepcopy(cfg["base"]);base["output"]=cfg["output"]
             atomic_json(attempt/"base.json",base);cfg["base"]=str((attempt/"base.json").resolve())
         atomic_json(attempt/"config.json",cfg)
         args=[sys.executable,str(Path(__file__).resolve().parents[1]/"run.py"),command,"--config",str(attempt/"config.json")]

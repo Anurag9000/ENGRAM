@@ -99,3 +99,6 @@ jobs:
       - run: python run.py train --config configs/bayesian_predictive_fusion.json
 
       - run: python run.py train --config configs/structural_evidence.json
+
+      - run: python run.py train --config configs/stream_discovery_evaluation.json
+      - run: python run.py plan-campaign --config configs/specification_campaign.json --out runs/specification_campaign
