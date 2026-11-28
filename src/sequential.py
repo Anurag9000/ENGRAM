@@ -85,6 +85,9 @@ def detector(spec):
     from .sequential_extra import GaussianGLR,GaussianMeanE,MultivariateEWMA,DirectionalMCUSUM,BoundedWindowScan
     extra={"glr":GaussianGLR,"gaussian_mean_e":GaussianMeanE,"mewma":MultivariateEWMA,"mcusum_directional":DirectionalMCUSUM,"bounded_window_scan":BoundedWindowScan}
     if name in extra:return extra[name](**spec)
+    from .temporal_models import KSWINScore,CrosierCUSUM,BoundedMeanE,BoundedMeanCS,LinearGaussianInnovation,GaussianHMMEvidence
+    monitors={"kswin_score":KSWINScore,"mcusum":CrosierCUSUM,"bounded_mean_e":BoundedMeanE,"confidence_sequence":BoundedMeanCS,"state_space_detector":LinearGaussianInnovation,"hmm_detector":GaussianHMMEvidence}
+    if name in monitors:return monitors[name](**spec)
     if name in ("sprt","shiryaev","shiryaev_roberts"):return GaussianLR(method=name,**spec)
     return WindowEvidence(method=name,**spec)
 

@@ -1,0 +1,15 @@
+{
+  "detector": {
+    "id": "kswin_score",
+    "window": 16,
+    "recent": 6,
+    "seed": 42
+  },
+  "horizon": 64,
+  "change_at": 32,
+  "alpha": 0.1,
+  "calibration_paths": 39,
+  "evaluation_paths": 20,
+  "mean_shift": 1.5,
+  "seed": 42
+}

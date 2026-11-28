@@ -530,3 +530,11 @@ for name,inputs in (("sign_test",("scalar_sample",)),("variance_ratio",("scalar_
                     ("information_criteria",("likelihood","parameter_count","sample_count"))):
     register("test."+name,"test",inputs,"test_result",getattr(et,name),mode="standalone",note="Explicit assumptions; not a distance or automatic structural decision")
 register("test.bonferroni","test",("pvalues",),"pvalues",et.bonferroni,mode="standalone")
+
+from . import temporal_models as tm
+register("temporal.kswin_score","temporal",("scalar_stream",),"evidence",tm.KSWINScore,note="Random reference KS score with independent path calibration; not post-alarm resetting KSWIN")
+replace_planned("temporal.mcusum","temporal",("vector_stream",),"evidence",tm.CrosierCUSUM,note="Crosier-style radial shrinkage in known whitened coordinates")
+register("temporal.bounded_mean_e","temporal",("scalar_stream",),"evidence",tm.BoundedMeanE,note="Log e-process for bounded conditional mean null, fixed bet mixture")
+replace_planned("temporal.confidence_sequence","temporal",("scalar_stream",),"evidence",tm.BoundedMeanCS,note="Hoeffding alpha-spending confidence sequence for bounded fixed conditional mean")
+replace_planned("temporal.state_space_detector","temporal",("vector_stream",),"evidence",tm.LinearGaussianInnovation,note="Specified Kalman filter innovation score")
+replace_planned("temporal.hmm_detector","temporal",("vector_stream",),"evidence",tm.GaussianHMMEvidence,note="Specified finite HMM predictive surprise, not learned unknown-K HMM")
