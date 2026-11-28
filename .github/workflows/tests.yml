@@ -97,3 +97,5 @@ jobs:
       - run: python run.py offline --config configs/temporal_slice_smoke.json --algorithm infinite_hsmm --params '{"sweeps":1,"alpha":8,"gamma":0.3,"duration_max":3}'
 
       - run: python run.py train --config configs/bayesian_predictive_fusion.json
+
+      - run: python run.py train --config configs/structural_evidence.json

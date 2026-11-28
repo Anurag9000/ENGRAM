@@ -8,6 +8,7 @@ import numpy as np
 from .registry import resolve
 from .views import finite,validate_views
 from .fusion_rules import aggregate,rank_aggregation,consensus,pareto_front
+from .structural_evidence import merge_holdout,split_holdout
 
 @dataclass
 class Representative:
@@ -32,7 +33,9 @@ class ViewEngram:
                  radius_min_support=16,split_every=0,split_min_support=3,split_gain=.5,
                  memory_policy="central_diverse",memory_seed=42,
                  fusion_mode="fixed",fusion_rate=.02,fusion_temperature=1.,fusion_min_weight=.1,
-                 adaptive_bank=False,bank_growth=1.,archive_after=None,birth_cusum=None,birth_reference=0.,birth_tolerance=0.):
+                 adaptive_bank=False,bank_growth=1.,archive_after=None,birth_cusum=None,birth_reference=0.,birth_tolerance=0.,
+                 structural_evidence="representative",structural_min_support=4,merge_mmd_max=.05,merge_bandwidth=1.,
+                 merge_loss_tolerance=.01,approximate_split=False,retire_on_pressure=False):
         if not views or penalty<0 or not 0<=exemplar_weight<=1 or exemplars<1 or birth_support<1:
             raise ValueError("Invalid view model")
         if max_state_bytes<128 or max_candidates<1 or candidate_ttl<1 or dormant_after<1 or merge_every<0 or merge_threshold<0:
@@ -50,6 +53,8 @@ class ViewEngram:
             raise ValueError("Invalid fusion policy")
         if bank_growth<=0 or (archive_after is not None and archive_after<1) or (birth_cusum is not None and birth_cusum<=0) or birth_tolerance<0:
             raise ValueError("Invalid structural policy")
+        if structural_evidence not in ("representative","heldout_vector") or structural_min_support<4 or not np.isfinite([merge_mmd_max,merge_bandwidth,merge_loss_tolerance]).all() or min(merge_mmd_max,merge_loss_tolerance)<0 or merge_bandwidth<=0:raise ValueError("Invalid structural evidence")
+        if approximate_split and structural_evidence!="heldout_vector":raise ValueError("Approximate rebuild requires heldout evidence")
         self.params=dict(views=views,penalty=penalty,exemplar_weight=exemplar_weight,exemplars=exemplars,
             max_state_bytes=max_state_bytes,max_components=max_components,birth_support=birth_support,
             candidate_ttl=candidate_ttl,max_candidates=max_candidates,dormant_after=dormant_after,
@@ -59,7 +64,9 @@ class ViewEngram:
             split_gain=split_gain,memory_policy=memory_policy,memory_seed=memory_seed,
             fusion_mode=fusion_mode,fusion_rate=fusion_rate,fusion_temperature=fusion_temperature,fusion_min_weight=fusion_min_weight,
             adaptive_bank=adaptive_bank,bank_growth=bank_growth,archive_after=archive_after,birth_cusum=birth_cusum,
-            birth_reference=birth_reference,birth_tolerance=birth_tolerance)
+            birth_reference=birth_reference,birth_tolerance=birth_tolerance,structural_evidence=structural_evidence,
+            structural_min_support=structural_min_support,merge_mmd_max=merge_mmd_max,merge_bandwidth=merge_bandwidth,
+            merge_loss_tolerance=merge_loss_tolerance,approximate_split=approximate_split,retire_on_pressure=retire_on_pressure)
         self.components=[]; self.candidates=[];self.time=0;self.next_id=0;self.next_candidate=-1;self.rejected=0
         self.aliases={};self.lineage=[]
         self.view_reliability=np.zeros(len(views),dtype=float)
@@ -218,6 +225,10 @@ class ViewEngram:
                     best=(score,a,b)
         if best is None: return None
         score,a,b=best
+        p=self.params;evidence=None
+        if p["structural_evidence"]=="heldout_vector":
+            evidence=merge_holdout(a.examples,b.examples,self.distance,p["structural_min_support"],p["merge_bandwidth"],p["merge_mmd_max"],p["merge_loss_tolerance"])
+            if evidence is None:return None
         proposed=self.choose(a.examples+b.examples)
         # Conservative merge: all retained points must still be represented at the threshold.
         if any(min(self.distance(e,p) for p in proposed)>threshold for e in a.examples+b.examples):
@@ -229,7 +240,7 @@ class ViewEngram:
         a.reliability=[]
         self.components.remove(b);self.aliases[str(b.id)]=a.id
         self.lineage.append({"kind":"merge","parents":[a.id,b.id],"children":[a.id],"t":self.time})
-        return {"survivor":a.id,"retired":b.id,"score":score}
+        return {"survivor":a.id,"retired":b.id,"score":score,"retained_bank_evidence":evidence}
 
     def _split(self):
         p=self.params
@@ -239,7 +250,9 @@ class ViewEngram:
         for c in list(self.components):
             # Exact history partition only if every assigned point was retained.
             n=c.n; minimum=p["split_min_support"]
-            if n!=len(c.examples) or n<2*minimum: continue
+            approximate=n!=len(c.examples)
+            if approximate and not p["approximate_split"]:continue
+            if len(c.examples)<2*minimum:continue
             e=c.examples
             d=np.array([[self.distance(a,b) for b in e] for a in e])
             if not np.isfinite(d).all(): continue
@@ -251,6 +264,12 @@ class ViewEngram:
             old=float(d.sum(0).min())
             cost=sum(float(d[np.ix_(g,g)].sum(0).min()) for g in groups)
             if old<=0 or (old-cost)/old<p["split_gain"]:continue
+            evidence=None
+            if p["structural_evidence"]=="heldout_vector":
+                result=split_holdout(e,self.distance,minimum)
+                if result is None:continue
+                groups,evidence=result
+                if evidence["holdout_gain"]<p["split_gain"]:continue
             examples=[self.choose([e[k] for k in g]) for g in groups]
             projected=self.nbytes()-c.nbytes()+256+sum(v.nbytes for g in examples for point in g for v in point)+64
             if projected>p["max_state_bytes"]:continue
@@ -260,10 +279,22 @@ class ViewEngram:
                 self.next_id+=1;children.append(child)
             self.components.remove(c);self.components.extend(children)
             event={"kind":"split","parents":[c.id],"children":[ch.id for ch in children],"t":self.time,
-                   "relative_representative_gain":float((old-cost)/old)}
-            self.lineage.append({k:v for k,v in event.items() if k!="relative_representative_gain"})
+                   "relative_representative_gain":float((old-cost)/old),"approximate_rebuild":approximate,
+                   "unrepresented_parent_support":n-len(e),"retained_bank_evidence":evidence}
+            self.lineage.append({k:v for k,v in event.items() if k not in ("relative_representative_gain","retained_bank_evidence")})
             return event
         return None
+
+    def _retire_dormant(self):
+        """Explicit destructive pressure policy; IDs are never recycled."""
+        p=self.params
+        if not p["retire_on_pressure"]:return None
+        eligible=[c for c in self.components if self.time-c.last_seen>=p["dormant_after"] and c.nbytes()>64]
+        if not eligible:return None
+        c=min(eligible,key=lambda q:(q.n,q.last_seen,q.id))
+        self.components.remove(c)
+        event={"kind":"retire","parents":[c.id],"children":[],"t":self.time,"lost_support":c.n}
+        self.lineage.append(event);return event
 
     def observe(self,x,assignment=None):
         x=self.prepare(x);a=self.predict(x) if assignment is None else assignment
@@ -274,6 +305,12 @@ class ViewEngram:
             self.birth_evidence=max(0.,self.birth_evidence+a["score"]-self.params["birth_reference"]-self.params["birth_tolerance"])
         expired=[c for c in self.candidates if self.time-c.last_seen>=self.params["candidate_ttl"]]
         self.candidates=[c for c in self.candidates if c not in expired]
+        retired=None
+        if a["new"]:
+            cap=self.params["max_components"]
+            need=128+sum(v.nbytes for v in x)
+            if (cap is not None and len(self.components)>=cap) or self.nbytes()+need>self.params["max_state_bytes"]:
+                retired=self._retire_dormant()
         if not a["new"]:
             c=next(c for c in self.components if c.id==a["id"])
             kind="reactivate" if self.time-c.last_seen>=self.params["dormant_after"] else "reinforce"
@@ -295,6 +332,7 @@ class ViewEngram:
                 event={"kind":"birth","id":c.id};self.birth_evidence=0.
             else: event={"kind":"candidate","id":None}
         event["expired_candidates"]=[c.id for c in expired]
+        if retired is not None:event["retire"]=retired
         if self.params["birth_cusum"] is not None:event["birth_evidence"]=self.birth_evidence
         archive=self.params["archive_after"]
         if archive is not None:
