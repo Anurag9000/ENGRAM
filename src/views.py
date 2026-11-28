@@ -31,13 +31,16 @@ def compatible(actual,required):
 def output_kind(spec,model):
     if "source" in spec:
         source=spec["source"]
+        if source in ("raw_histogram","raw_texture","raw_wavelet","raw_edge"):
+            if model in ("identity","window"):raise ValueError("Image source requires image encoder")
+            return "empirical_set" if source=="raw_edge" else "vector"
         if source=="window":
             if model!="window": raise ValueError("Window source only for regime runner")
             return "empirical_set"
         if source not in ("embedding","raw_vector","raw_pixels","activation","preactivation","patch_tokens",
             "cls_token","register_tokens","parameter_gradient","input_gradient","consistency_loss","attention","qkv",
             "activation_gradient","preactivation_gradient","gradient_times_activation","hessian_trace","hessian_spectrum",
-            "jacobian_frobenius","integrated_gradients","perturbation_response"):
+            "jacobian_frobenius","integrated_gradients","perturbation_response","firing_mask","topk_activation","gradient_times_weight","layer_gradient_flow","qkv_gradient"):
             raise ValueError("Unknown view source "+source)
         if model=="identity" and source not in ("embedding","raw_vector"):
             raise ValueError("Source requires image encoder")
@@ -47,7 +50,8 @@ def output_kind(spec,model):
                 "input_gradient":"vector","consistency_loss":"vector","attention":"matrix","qkv":"empirical_set",
                 "activation_gradient":"empirical_set","preactivation_gradient":"empirical_set","gradient_times_activation":"empirical_set",
                 "hessian_trace":"vector","hessian_spectrum":"vector","jacobian_frobenius":"vector",
-                "integrated_gradients":"vector","perturbation_response":"vector"}[source]
+                "integrated_gradients":"vector","perturbation_response":"vector","firing_mask":"empirical_set","topk_activation":"empirical_set",
+                "gradient_times_weight":"vector","layer_gradient_flow":"vector","qkv_gradient":"empirical_set"}[source]
     if "input" in spec:
         kind=output_kind(spec["input"],model)
         op=spec.get("op")
@@ -137,6 +141,9 @@ class ViewExtractor:
         elif self.encoder is None or source=="raw_vector":
             value=np.asarray(x,float).ravel()
             if self.encoder is not None: value=value/255.
+        elif source in ("raw_histogram","raw_texture","raw_wavelet","raw_edge"):
+            from .raw_observables import raw_image
+            value=raw_image(x,source,**s.get("params",{}));align="image_pixels" if source=="raw_edge" else ""
         elif source=="raw_pixels":
             value=np.asarray(x,float).reshape(-1,3)/255.; align="image_pixels"
         else:

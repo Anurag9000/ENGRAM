@@ -98,3 +98,7 @@ Added causal fixed-K spherical means, stochastic L1 medians, bounded reservoir L
 ## Experiment designs and independent promotion
 
 Finite Sobol, Latin hypercube, random and regular two-level half-fraction designs are available. Discrete collisions are deduplicated and deterministic fill is used if required. `promote` screens candidates on explicitly supplied complete development protocols, ranks by label-free Pareto layers and promotes between independent rungs; it does not resume short prefixes, implement standard Hyperband, or examine test labels. Shape-level resource estimates are not measured peak allocations. Added gradual/rare-burst orderings and evaluator-side temporary noise, brightness and vector rotation shifts; all preserve disjoint probe sets. These are controlled synthetic/covariate benchmarks, not evidence of realistic continual-learning superiority.
+
+## Additional neural and raw probes
+
+Integrated RGB histograms, LBP texture, Sobel gradients and fixed Haar subband summaries; DINO firing masks, top-k activation values, QKV gradients, parameter-gradient×weight and per-selected-parameter gradient norms. Added standalone exact finite-coordinate NTK, GGN, Jacobian spectrum, parameter Fisher and virtual SGD probes with explicit element limits, plus directional third derivatives. These are generic functional helpers, not full-backbone exact geometry or infinite-width NNGP. Real DINO execution remains unverified, and exact parameter geometry is not yet a DINO view source.

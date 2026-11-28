@@ -53,7 +53,7 @@ class DINO:
                 f=self.model.forward_features(x)
             key={"patch_tokens":"x_norm_patchtokens","cls_token":"x_norm_clstoken","register_tokens":"x_norm_regtokens"}[source]
             return f[key][0].detach().cpu().numpy(),"patch_tokens" if source=="patch_tokens" else ""
-        if source in ("activation","preactivation","qkv","attention"):
+        if source in ("activation","preactivation","qkv","attention","firing_mask","topk_activation"):
             values=[]
             module=self.model.get_submodule(spec["module"])
             if source=="preactivation":
@@ -76,9 +76,14 @@ class DINO:
                 if a.shape[-1]%3: raise ValueError("QKV projection required")
                 part={"q":0,"k":1,"v":2}[spec.get("part","q")]
                 a=a.chunk(3,dim=-1)[part]
+            if source=="firing_mask":a=(a>spec.get("threshold",0.)).float()
+            if source=="topk_activation":
+                k=spec.get("k",8)
+                if not 1<=k<=a.shape[-1]:raise ValueError("Invalid top-k")
+                a=torch.topk(a,k,dim=-1).values
             return a[0].cpu().numpy(),"vit_tokens"
         if source in ("activation_gradient","preactivation_gradient","gradient_times_activation",
-                      "hessian_trace","hessian_spectrum","jacobian_frobenius","integrated_gradients","perturbation_response"):
+                      "hessian_trace","hessian_spectrum","jacobian_frobenius","integrated_gradients","perturbation_response","qkv_gradient"):
             from .objectives import consistency
             from . import neural_geometry as ng
             from .representations import countsketch
@@ -88,11 +93,14 @@ class DINO:
                 target=self.model.forward_features(x.flip(-1))["x_norm_clstoken"].detach()
             f=lambda z:self.model.forward_features(z)["x_norm_clstoken"]
             loss=lambda z:consistency(f(z),target).sum()
-            if source in ("activation_gradient","preactivation_gradient","gradient_times_activation"):
+            if source in ("activation_gradient","preactivation_gradient","gradient_times_activation","qkv_gradient"):
                 a,g=ng.activation_gradient(self.model,f,x,spec["module"],
                                             lambda out:consistency(out,target).sum(),pre=source=="preactivation_gradient")
                 if a.ndim!=3 or a.shape[0]!=1:raise ValueError("Expected token-valued module")
                 out=a*g if source=="gradient_times_activation" else g
+                if source=="qkv_gradient":
+                    if out.shape[-1]%3:raise ValueError("Select QKV projection module")
+                    out=out.chunk(3,dim=-1)[{"q":0,"k":1,"v":2}[spec.get("part","q")]]
                 return out[0].cpu().numpy(),"vit_tokens"
             if source=="hessian_trace":
                 out=ng.hessian_trace(loss,x,spec.get("probes",8),spec.get("seed",42)).reshape(1)
@@ -112,12 +120,12 @@ class DINO:
             arr=out.detach().cpu().float().numpy()
             if "sketch" in spec:arr=countsketch(arr,spec["sketch"],spec.get("seed",0))
             return arr,""
-        if source in ("consistency_loss","input_gradient","parameter_gradient"):
+        if source in ("consistency_loss","input_gradient","parameter_gradient","gradient_times_weight","layer_gradient_flow"):
             from .objectives import consistency
             from .representations import countsketch
             selected=[]; old=[]
             if source=="input_gradient": x=x.detach().requires_grad_(True)
-            if source=="parameter_gradient":
+            if source in ("parameter_gradient","gradient_times_weight","layer_gradient_flow"):
                 ps=dict(self.model.named_parameters())
                 selected=[ps[name] for name in spec["parameters"]]
                 if not selected: raise ValueError("Select parameters explicitly")
@@ -130,6 +138,8 @@ class DINO:
                 loss=consistency(a,b).sum()
                 if source=="consistency_loss": return np.array([float(loss.detach().cpu())]),""
                 gs=torch.autograd.grad(loss,[x] if source=="input_gradient" else selected)
+                if source=="layer_gradient_flow":return np.array([float(g.norm().detach().cpu()) for g in gs]),""
+                if source=="gradient_times_weight":gs=[g*p for g,p in zip(gs,selected)]
                 vectors=[g.detach().cpu().float().numpy().ravel() for g in gs]
                 arr=np.concatenate(vectors)
                 if "sketch" in spec: arr=countsketch(arr,spec["sketch"],spec.get("seed",0))

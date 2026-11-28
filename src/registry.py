@@ -288,3 +288,14 @@ from .design import design
 for name in ("sobol","latin_hypercube","fractional_factorial"):
     replace_planned("search."+name,"search",("finite_axes",),"configurations",partial(design,method=name),note="Finite discrete design; collisions deduplicated")
 register("search.independent_rung_promotion","search",("development_protocols",),"configurations",mode="runner",note="Independent full development rungs, not standard continuation Hyperband")
+
+from .raw_observables import raw_image
+from . import parameter_geometry as pg
+for name in ("raw_texture","raw_wavelet","raw_edge","raw_histogram"):
+    replace_planned("obs."+name,"observable",("image",),"tensor",partial(raw_image,source=name),note="Integrated image source")
+for name in ("firing_mask","topk_activation","gradient_times_weight","layer_gradient_flow","qkv_gradient"):
+    replace_planned("obs."+name,"observable",("model","input"),"tensor",None,note="Integrated DINO probe; explicit module/parameter selection")
+for name in ("ntk","ggn","jacobian_spectrum","virtual_update"):
+    replace_planned("obs."+name,"observable",("functional_model","parameters"),"tensor",getattr(pg,name),note="Standalone exact bounded coordinate probe")
+register("obs.parameter_fisher","observable",("logits_function","parameters"),"matrix",pg.parameter_fisher)
+register("obs.directional_third","observable",("scalar_function","input","direction"),"scalar",pg.directional_third)
