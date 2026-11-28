@@ -34,7 +34,12 @@ class StreamingPCAEngram:
         q=np.sum((delta@self.basis.T)**2,axis=-1);full=np.sum(delta**2,axis=-1)
         return q+self.params["residual_weight"]*np.maximum(0.,full-q)
     def _score(self,x,c):
-        e=c.examples;d=self.distances(e[:,None,:]-e[None,:,:]);j=int(np.argmin(d.sum(0)))
+        from scipy.spatial.distance import cdist
+        e=c.examples;w=self.params["residual_weight"]
+        if 8*(3*len(e)**2+2*e.size)>self.params["max_work_bytes"]:raise MemoryError("Representative score workspace cap")
+        z=e@self.basis.T;d=cdist(z,z,"sqeuclidean")
+        if w:d+=w*np.maximum(0.,cdist(e,e,"sqeuclidean")-d)
+        j=int(np.argmin(d.sum(0)))
         q=self.distances(e-x);w=self.params["exemplar_weight"]
         return float((1-w)*q[j]+w*q.min())
     def predict(self,x,allow_new=True):

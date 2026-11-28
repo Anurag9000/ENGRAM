@@ -344,7 +344,7 @@ replace_planned("stat.wavelet_energy","statistic",("scalar_sample",),"vector",ig
 replace_planned("stat.granger_predictability","interaction",("scalar_sample","scalar_sample"),"scalar",ig.granger_predictability,note="Descriptive lagged regression ratio")
 
 for name in pg.PARAMETER_SOURCES:
-    register("obs."+name,"observable",("model","input"),"tensor",mode="probe",note="Integrated bounded selected-parameter geometry; synthetic feature Fisher explicitly declared")
+    register("obs."+name,"observable",("model","input"),"tensor",mode="probe",note="Integrated selected-parameter geometry: exact bounded or CountSketch approximate; synthetic feature Fisher explicitly declared")
 
 from .optimization import choose_candidate
 for name in ("bayesian_optimization","evolutionary_search","beam_search"):

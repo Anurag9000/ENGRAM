@@ -43,8 +43,8 @@ def output_kind(spec,model):
         if source in PARAMETER_SOURCES:
             if model not in ("dinov2_vitb14_reg","resnet_ssl","vit_ssl"):raise ValueError("Parameter geometry needs neural encoder")
             if not spec.get("parameters"):raise ValueError("Explicit parameter selection required")
-            if source=="parameter_feature_fisher" and spec.get("categorical_feature") is not True:raise ValueError("Declare synthetic categorical feature model")
-            return "psd" if source in ("parameter_ntk","parameter_ggn","parameter_feature_fisher") else "vector"
+            if source in ("parameter_feature_fisher","parameter_sketch_fisher_trace") and spec.get("categorical_feature") is not True:raise ValueError("Declare synthetic categorical feature model")
+            return "psd" if source in ("parameter_ntk","parameter_ggn","parameter_feature_fisher","parameter_sketch_ntk") else "vector"
         from .neural_probes_extra import FORWARD_SOURCES,DERIVATIVE_SOURCES
         if source in FORWARD_SOURCES:
             if model not in ("dinov2_vitb14_reg","resnet_ssl","vit_ssl") or not spec.get("module"):raise ValueError("Explicit neural module required")

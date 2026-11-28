@@ -60,8 +60,34 @@ def directional_third(fn,x,direction):
     return (j*direction).sum().detach()
 
 
+SKETCH_SOURCES=("parameter_sketch_ntk","parameter_sketch_ggn_trace","parameter_sketch_fisher_trace","parameter_sketch_spectrum")
+
+def sketched_jacobian(fn,theta,dimension=256,seed=42,max_work_bytes=268435456,max_outputs=128):
+    """Reverse-mode CountSketch of parameter gradients; no dense Jacobian.
+
+    One graph, one reverse pass per selected output coordinate. Numeric scratch
+    reservation excludes the model graph/allocator; record actual GPU peaks.
+    """
+    import torch
+    if not isinstance(dimension,int) or dimension<1 or not isinstance(max_outputs,int) or max_outputs<1:raise ValueError("Invalid sketch dimensions")
+    z=theta.detach().requires_grad_(True);n=z.numel()
+    if n*(32+4*z.element_size())+dimension*z.element_size()>max_work_bytes:raise MemoryError("Parameter sketch numeric workspace exceeds cap")
+    y=fn(z).flatten();m=y.numel()
+    if not 1<=m<=max_outputs or n*(32+4*z.element_size())+m*dimension*z.element_size()>max_work_bytes:raise MemoryError("Parameter sketch output/workspace cap")
+    gen=torch.Generator(device=z.device).manual_seed(seed)
+    bins=torch.randint(dimension,(n,),device=z.device,generator=gen)
+    signs=torch.randint(2,(n,),device=z.device,generator=gen).to(z.dtype)*2-1
+    rows=[]
+    for i in range(m):
+        g=torch.autograd.grad(y[i],z,retain_graph=i+1<m)[0].flatten().detach()
+        row=torch.zeros(dimension,device=z.device,dtype=z.dtype)
+        row.scatter_add_(0,bins,signs*g);rows.append(row)
+    J=torch.stack(rows)
+    if not torch.isfinite(J).all():raise FloatingPointError("Nonfinite Jacobian sketch")
+    return J,y.detach()
+
 PARAMETER_SOURCES=("parameter_ntk","parameter_ggn","parameter_jacobian_spectrum",
-                   "parameter_feature_fisher","parameter_virtual_update","parameter_third","parameter_optimizer","parameter_higher_derivative")
+                   "parameter_feature_fisher","parameter_virtual_update","parameter_third","parameter_optimizer","parameter_higher_derivative")+SKETCH_SOURCES
 
 def feature_parameter_probe(model,x,spec,forward_kind="standard"):
     """Exact selected-coordinate geometry of a fixed feature output map.
@@ -85,7 +111,7 @@ def feature_parameter_probe(model,x,spec,forward_kind="standard"):
     wrap=FeatureMap(model).eval()
     names=spec["parameters"]
     if not isinstance(names,list) or not names:raise ValueError("Explicit parameter names required")
-    theta,call=functional_parameters(wrap,["backbone."+n for n in names],spec.get("max_parameters",2048))
+    theta,call=functional_parameters(wrap,["backbone."+n for n in names],spec.get("max_parameters",1000000 if source in SKETCH_SOURCES else 2048))
     cap=spec.get("max_elements",262144)
     if cap<1:raise ValueError("Positive geometry budget")
     with torch.no_grad():full=call(theta,x)
@@ -97,7 +123,18 @@ def feature_parameter_probe(model,x,spec,forward_kind="standard"):
     with torch.no_grad():target=f(theta,x.flip(-1)).detach()
     # Fixed squared feature-consistency loss, distinct from the cosine probe.
     loss=lambda y:.5*(y-target).square().sum()
-    if source=="parameter_ntk":
+    if source in SKETCH_SOURCES:
+        J,logits=sketched_jacobian(f,theta,spec.get("sketch_dimension",256),spec.get("seed",42),spec.get("max_work_bytes",268435456),spec.get("max_outputs",128))
+        if source=="parameter_sketch_ntk":
+            if len(J)**2>cap:raise MemoryError("Sketched kernel output cap")
+            value=J@J.T
+        elif source=="parameter_sketch_ggn_trace":value=J.square().sum().reshape(1)
+        elif source=="parameter_sketch_fisher_trace":
+            if spec.get("categorical_feature") is not True:raise ValueError("Explicit synthetic categorical feature model required")
+            p=logits.softmax(0);center=J-p@J
+            value=(p[:,None]*center.square()).sum().reshape(1)
+        else:value=torch.linalg.svdvals(J)
+    elif source=="parameter_ntk":
         J=exact_jacobian(f,theta,cap)
         if len(J)**2>cap:raise ValueError("NTK output exceeds budget")
         value=J@J.T
