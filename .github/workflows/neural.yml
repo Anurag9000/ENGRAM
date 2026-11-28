@@ -2,7 +2,7 @@ name: Tiny neural derivative checks
 on:
   push:
     branches: [main]
-    paths: ['src/neural_geometry.py','src/models.py','src/objectives.py','tests/test_auxiliary_objectives.py','src/encoder_adapters.py','src/deep_baselines.py','tests/test_deep_baselines.py','src/parameter_geometry.py','src/views.py','tests/test_parameter_views.py','tests/test_parameter_geometry.py','tests/test_neural_geometry.py','.github/workflows/neural.yml']
+    paths: ['src/neural_geometry.py','src/models.py','src/objectives.py','tests/test_auxiliary_objectives.py','src/encoder_adapters.py','src/deep_baselines.py','src/deep_cluster_controls.py','tests/test_deep_cluster_controls.py','tests/test_deep_baselines.py','src/parameter_geometry.py','src/views.py','tests/test_parameter_views.py','tests/test_parameter_geometry.py','tests/test_neural_geometry.py','.github/workflows/neural.yml']
   workflow_dispatch:
 jobs:
   neural:
@@ -20,3 +20,4 @@ jobs:
       - run: python -m unittest discover -s tests -p test_deep_baselines.py -v
       - run: python -m unittest discover -s tests -p test_parameter_views.py -v
       - run: python -m unittest discover -s tests -p test_auxiliary_objectives.py -v
+      - run: python -m unittest discover -s tests -p test_deep_cluster_controls.py -v

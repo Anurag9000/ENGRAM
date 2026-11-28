@@ -20,6 +20,9 @@ def offline(name,x,**params):
     if name in ("student_t_mixture","mixture_factor_analyzers","mixture_ppca"):
         from . import robust_mixtures
         return getattr(robust_mixtures,name)(x,**params)
+    if name in ("iic_vectors","scan_vectors","deepcluster_vectors"):
+        from .deep_cluster_controls import ALGORITHMS as DEEP
+        return DEEP[name](x,**params)
     if name in ("dec","idec"):
         from . import deep_baselines
         return getattr(deep_baselines,name)(x,**params)

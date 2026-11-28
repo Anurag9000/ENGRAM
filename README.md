@@ -147,3 +147,11 @@ Optional indexed geometric Engram: `python run.py train --config configs/indexed
 Robust online mixture control: `python run.py train --config configs/robust_dp.json` (fixed-scale Student-t emissions and assumed-density inference).
 
 Weighted stream-summary control: `python run.py train --config configs/merge_reduce.json`.
+
+Additional optional PyTorch offline controls:
+
+    python run.py offline --config configs/smoke.json --algorithm iic_vectors --params '{"k":5,"epochs":5}'
+    python run.py offline --config configs/smoke.json --algorithm scan_vectors --params '{"k":5,"epochs":5}'
+    python run.py offline --config configs/smoke.json --algorithm deepcluster_vectors --params '{"k":5,"epochs":5}'
+
+These train small neural heads on the selected stream feature matrix and report transductive metrics only.

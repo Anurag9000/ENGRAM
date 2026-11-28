@@ -440,3 +440,9 @@ register("cluster.dp_student_adf","cluster",("vector",),"assignment",mode="onlin
 from .coreset_stream import MergeReduce
 register("cluster.merge_reduce_coreset","cluster",("vector",),"assignment",mode="online",note="Weighted merge-reduce quantization; not a certified StreamKM++ coreset")
 register("memory.merge_reduce_summary","memory",("vector_stream",),"weighted_summary",MergeReduce,note="Checkpointable binary-level weighted summaries")
+
+from .deep_cluster_controls import ALGORITHMS as DEEP_CONTROLS,iic_loss,scan_loss
+for name,fn in DEEP_CONTROLS.items():
+    register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Vector-domain objective control, not original image-model reproduction")
+register("objective.iic_mi","objective",("batched_probabilities","batched_probabilities"),"loss",iic_loss)
+register("objective.scan_neighbor","objective",("batched_probabilities","batched_probabilities"),"loss",scan_loss)
