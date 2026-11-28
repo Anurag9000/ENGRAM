@@ -299,3 +299,11 @@ for name in ("ntk","ggn","jacobian_spectrum","virtual_update"):
     replace_planned("obs."+name,"observable",("functional_model","parameters"),"tensor",getattr(pg,name),note="Standalone exact bounded coordinate probe")
 register("obs.parameter_fisher","observable",("logits_function","parameters"),"matrix",pg.parameter_fisher)
 register("obs.directional_third","observable",("scalar_function","input","direction"),"scalar",pg.directional_third)
+
+for id,note in (("fusion.local_view_specialization","Per-component pre-update margin EMA"),
+                ("memory.adaptive_exemplar_budget","Support-dependent square-root bank cap"),
+                ("memory.archive","Dormant in-memory compression to one medoid; no free disk archive")):
+    family=id.split(".")[0]
+    METHODS.pop(id,None)
+    register(id,family,("multiview",),"state",mode="online",note=note)
+register("structure.cusum_birth_gate","structure",("prequential_residual",),"evidence",mode="online",note="Optional global CUSUM gate, requires independent threshold calibration")

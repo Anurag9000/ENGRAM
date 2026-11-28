@@ -36,3 +36,4 @@ jobs:
       - run: python run.py train --config configs/shifted.json
       - run: python run.py promote --config configs/promotion.json --dry-run
       - run: python run.py promote --config configs/promotion.json
+      - run: python run.py train --config configs/local_specialization.json

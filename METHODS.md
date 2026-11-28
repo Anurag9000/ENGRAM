@@ -102,3 +102,7 @@ Finite Sobol, Latin hypercube, random and regular two-level half-fraction design
 ## Additional neural and raw probes
 
 Integrated RGB histograms, LBP texture, Sobel gradients and fixed Haar subband summaries; DINO firing masks, top-k activation values, QKV gradients, parameter-gradient×weight and per-selected-parameter gradient norms. Added standalone exact finite-coordinate NTK, GGN, Jacobian spectrum, parameter Fisher and virtual SGD probes with explicit element limits, plus directional third derivatives. These are generic functional helpers, not full-backbone exact geometry or infinite-width NNGP. Real DINO execution remains unverified, and exact parameter geometry is not yet a DINO view source.
+
+## Local Engram specialization and memory
+
+Added optional per-component pre-update discrepancy margin EMA, support-dependent bank size, dormant representative compression, and a configurable CUSUM residual gate on candidate promotion. These are label-free heuristics, not a calibrated posterior or guaranteed sequential test. Local weights change assignment geometry; representative merge/split checks remain global and reset affected local reliability. Compression loses exemplar information and is charged within learner state; it is not a free external archive. CUSUM requires independent null calibration for any claimed false-birth control. Defaults preserve previous fixed behavior.
