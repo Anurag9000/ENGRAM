@@ -35,3 +35,6 @@ The initial coverage table above describes the first implementation. Subsequent 
 - The multiview model's medoid/representatives are bounded; merge is a heuristic on retained representatives, not a statistical equivalence proof. Candidate buffers count toward the numeric estimate. No exact split or posterior multi-view inference yet.
 
 Remaining tasks include additional clustering and representation families, genuine window-level regime learner, full statistical test calibration, adaptive weights, exact memory instrumentation, historical fixed-K reproduction, comprehensive ablations and real-data validation. The registry and source should be consulted together; a listed standalone helper is not necessarily a runner-compatible configuration.
+
+
+Additional structural experiments now support fixed or accepted-residual quantile radii, deterministic reservoir retention, recurrence, and conservative medoid split proposals only when the full assigned history is still in the exemplar bank. This avoids inventing historical support when compressed components cannot be exactly partitioned. Radius and merge/split tests are heuristic, not calibrated equivalence or posterior evidence. Pure Bayesian baselines retain immediate posterior allocations; the representative-based structural branch is separate.

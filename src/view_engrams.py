@@ -15,26 +15,42 @@ class Representative:
     medoid:int=0
     n:int=0
     last_seen:int=0
+    residuals:list=field(default_factory=list)
+    birth_time:int=0
 
     def nbytes(self):
-        return 128+sum(v.nbytes for example in self.examples for v in example)
+        return 128+8*len(self.residuals)+sum(v.nbytes for example in self.examples for v in example)
 
 class ViewEngram:
     def __init__(self,views,penalty=.5,exemplar_weight=.15,exemplars=5,
                  max_state_bytes=268435456,max_components=None,birth_support=1,
                  candidate_ttl=1000,max_candidates=32,dormant_after=1000,
-                 merge_every=0,merge_threshold=0.,frozen_after=None,mode="view_medoid"):
+                 merge_every=0,merge_threshold=0.,frozen_after=None,mode="view_medoid",
+                 residual_capacity=64,radius_quantile=None,radius_multiplier=1.5,
+                 radius_min_support=16,split_every=0,split_min_support=3,split_gain=.5,
+                 memory_policy="central_diverse",memory_seed=42):
         if not views or penalty<0 or not 0<=exemplar_weight<=1 or exemplars<1 or birth_support<1:
             raise ValueError("Invalid view model")
         if max_state_bytes<128 or max_candidates<1 or candidate_ttl<1 or dormant_after<1 or merge_every<0 or merge_threshold<0:
             raise ValueError("Invalid state budget/policy")
         if max_components is not None and max_components<1: raise ValueError("Invalid component cap")
+        if residual_capacity<0 or radius_min_support<1 or radius_multiplier<=0:
+            raise ValueError("Invalid adaptive radius")
+        if radius_quantile is not None and not 0<radius_quantile<1:
+            raise ValueError("Radius quantile in (0,1)")
+        if split_every<0 or split_min_support<2 or not 0<=split_gain<=1:
+            raise ValueError("Invalid split policy")
+        if memory_policy not in ("central_diverse","reservoir"):
+            raise ValueError("Unknown memory policy")
         self.params=dict(views=views,penalty=penalty,exemplar_weight=exemplar_weight,exemplars=exemplars,
             max_state_bytes=max_state_bytes,max_components=max_components,birth_support=birth_support,
             candidate_ttl=candidate_ttl,max_candidates=max_candidates,dormant_after=dormant_after,
-            merge_every=merge_every,merge_threshold=merge_threshold,frozen_after=frozen_after,mode=mode)
+            merge_every=merge_every,merge_threshold=merge_threshold,frozen_after=frozen_after,mode=mode,
+            residual_capacity=residual_capacity,radius_quantile=radius_quantile,radius_multiplier=radius_multiplier,
+            radius_min_support=radius_min_support,split_every=split_every,split_min_support=split_min_support,
+            split_gain=split_gain,memory_policy=memory_policy,memory_seed=memory_seed)
         self.components=[]; self.candidates=[];self.time=0;self.next_id=0;self.next_candidate=-1;self.rejected=0
-        self.aliases={}
+        self.aliases={};self.lineage=[]
         self.methods=[resolve(v["distance"],"distance").function for v in views]
 
     def prepare(self,x):
@@ -60,14 +76,22 @@ class ViewEngram:
         return (1-w)*scores[c.medoid]+w*min(scores)
 
     def nbytes(self):
-        return 128+sum(c.nbytes() for c in self.components+self.candidates)+32*len(self.aliases)
+        return 128+sum(c.nbytes() for c in self.components+self.candidates)+32*len(self.aliases)+64*len(self.lineage)
+
+    def radius(self,c):
+        p=self.params
+        if p["radius_quantile"] is None or len(c.residuals)<p["radius_min_support"]:
+            return p["penalty"]
+        # Heuristic based on accepted pre-update residuals; not calibrated coverage.
+        q=float(np.quantile(c.residuals,p["radius_quantile"]))*p["radius_multiplier"]
+        return max(.1*p["penalty"],q)
 
     def predict(self,x,allow_new=True):
         x=self.prepare(x)
         if not self.components: return {"id":None,"new":True,"score":None,"probabilities":None}
         scores=[self.score(x,c) for c in self.components]
         best=int(np.argmin(scores)); val=scores[best]
-        isnew=allow_new and val>self.params["penalty"]
+        isnew=allow_new and val>self.radius(self.components[best])
         return {"id":None if isnew else self.components[best].id,"new":bool(isnew),
                 "score":float(val) if np.isfinite(val) else None,"probabilities":None}
 
@@ -83,16 +107,33 @@ class ViewEngram:
         return [examples[i] for i in keep]
 
     def update(self,c,x):
-        proposed=self.choose(c.examples+[tuple(v.copy() for v in x)])
+        score=self.score(x,c)
+        copied=tuple(v.copy() for v in x)
+        if self.params["memory_policy"]=="reservoir":
+            proposed=list(c.examples)
+            cap=self.params["exemplars"]
+            if len(proposed)<cap: proposed.append(copied)
+            else:
+                rng=np.random.default_rng(np.random.SeedSequence([self.params["memory_seed"],abs(c.id),c.n]))
+                j=int(rng.integers(c.n+1))
+                if j<cap: proposed[j]=copied
+            # Reorder selected reservoir so its medoid is at index zero.
+            proposed=self.choose(proposed)
+        else:
+            proposed=self.choose(c.examples+[copied])
         change=sum(v.nbytes for e in proposed for v in e)-sum(v.nbytes for e in c.examples for v in e)
         if self.nbytes()+change<=self.params["max_state_bytes"]:
             c.examples=proposed;c.medoid=0
+        if np.isfinite(score) and self.params["residual_capacity"]>0:
+            residuals=(c.residuals+[float(score)])[-self.params["residual_capacity"]:]
+            if self.nbytes()+8*(len(residuals)-len(c.residuals))<=self.params["max_state_bytes"]:
+                c.residuals=residuals
         c.n+=1;c.last_seen=self.time
 
     def allocate(self,x):
         if self.nbytes()+128+sum(v.nbytes for v in x)>self.params["max_state_bytes"]:
             return None
-        c=Representative(self.next_candidate,[tuple(v.copy() for v in x)],0,1,self.time)
+        c=Representative(self.next_candidate,[tuple(v.copy() for v in x)],0,1,self.time,[],self.time)
         self.next_candidate-=1;self.candidates.append(c)
         return c
 
@@ -119,11 +160,47 @@ class ViewEngram:
         # Conservative merge: all retained points must still be represented at the threshold.
         if any(min(self.distance(e,p) for p in proposed)>threshold for e in a.examples+b.examples):
             return None
-        projected=self.nbytes()-a.nbytes()-b.nbytes()+128+sum(v.nbytes for e in proposed for v in e)+32
+        projected=self.nbytes()-a.nbytes()-b.nbytes()+128+sum(v.nbytes for e in proposed for v in e)+32+64
         if projected>self.params["max_state_bytes"]: return None
         a.examples=proposed;a.medoid=0;a.n+=b.n;a.last_seen=max(a.last_seen,b.last_seen)
+        a.residuals=[] # merged residual reference is no longer comparable
         self.components.remove(b);self.aliases[str(b.id)]=a.id
+        self.lineage.append({"kind":"merge","parents":[a.id,b.id],"children":[a.id],"t":self.time})
         return {"survivor":a.id,"retired":b.id,"score":score}
+
+    def _split(self):
+        p=self.params
+        if not p["split_every"] or self.time%p["split_every"]: return None
+        cap=p["max_components"]
+        if cap is not None and len(self.components)>=cap:return None
+        for c in list(self.components):
+            # Exact history partition only if every assigned point was retained.
+            n=c.n; minimum=p["split_min_support"]
+            if n!=len(c.examples) or n<2*minimum: continue
+            e=c.examples
+            d=np.array([[self.distance(a,b) for b in e] for a in e])
+            if not np.isfinite(d).all(): continue
+            i,j=np.unravel_index(np.argmax(d+d.T),d.shape)
+            if i==j:continue
+            labels=np.argmin(d[:,[i,j]],axis=1)
+            groups=[np.flatnonzero(labels==k) for k in (0,1)]
+            if min(map(len,groups))<minimum:continue
+            old=float(d.sum(0).min())
+            cost=sum(float(d[np.ix_(g,g)].sum(0).min()) for g in groups)
+            if old<=0 or (old-cost)/old<p["split_gain"]:continue
+            examples=[self.choose([e[k] for k in g]) for g in groups]
+            projected=self.nbytes()-c.nbytes()+256+sum(v.nbytes for g in examples for point in g for v in point)+64
+            if projected>p["max_state_bytes"]:continue
+            children=[]
+            for g,bank in zip(groups,examples):
+                child=Representative(self.next_id,bank,0,len(g),c.last_seen,[],self.time)
+                self.next_id+=1;children.append(child)
+            self.components.remove(c);self.components.extend(children)
+            event={"kind":"split","parents":[c.id],"children":[ch.id for ch in children],"t":self.time,
+                   "relative_representative_gain":float((old-cost)/old)}
+            self.lineage.append({k:v for k,v in event.items() if k!="relative_representative_gain"})
+            return event
+        return None
 
     def observe(self,x,assignment=None):
         x=self.prepare(x);a=self.predict(x) if assignment is None else assignment
@@ -154,24 +231,30 @@ class ViewEngram:
         if merged:
             event["merge"]=merged
             if event["id"]==merged["retired"]: event["id"]=merged["survivor"]
+        split=self._split()
+        if split:
+            event["split"]=split
+            if event["id"] in split["parents"]:
+                event["id"]=min((c for c in self.components if c.id in split["children"]),key=lambda c:self.score(x,c)).id
         assert self.nbytes()<=self.params["max_state_bytes"]
         return event
 
     def snapshot(self):
         def save(c):
             return {"id":c.id,"examples":[[v.tolist() for v in e] for e in c.examples],
-                    "medoid":c.medoid,"n":c.n,"last_seen":c.last_seen}
+                    "medoid":c.medoid,"n":c.n,"last_seen":c.last_seen,"residuals":c.residuals,"birth_time":c.birth_time}
         return {"params":self.params,"time":self.time,"next_id":self.next_id,"next_candidate":self.next_candidate,
                 "rejected":self.rejected,"components":[save(c) for c in self.components],
-                "candidates":[save(c) for c in self.candidates],"aliases":self.aliases}
+                "candidates":[save(c) for c in self.candidates],"aliases":self.aliases,"lineage":self.lineage}
 
     @classmethod
     def restore(cls,state):
         model=cls(**state["params"])
         def load(c):
             return Representative(c["id"],[tuple(np.asarray(v,float) for v in e) for e in c["examples"]],
-                                  c["medoid"],c["n"],c["last_seen"])
+                                  c["medoid"],c["n"],c["last_seen"],c.get("residuals",[]),c.get("birth_time",0))
         for name in ("time","next_id","next_candidate","rejected","aliases"): setattr(model,name,state[name])
+        model.lineage=state.get("lineage",[])
         model.components=[load(c) for c in state["components"]]
         model.candidates=[load(c) for c in state["candidates"]]
         if model.nbytes()>model.params["max_state_bytes"]: raise ValueError("Checkpoint over budget")
