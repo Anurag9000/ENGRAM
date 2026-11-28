@@ -605,3 +605,10 @@ for name in ("vae_posterior","reconstruction_residual","flow_logdet","diffusion_
 
 from .continuation_search import successive_halving
 replace_planned("search.successive_halving","search",("search_spec",),"promotion_history",successive_halving,note="Same-stream prefix continuation, explicit update budget and common-target objective")
+
+from .grid_subspace import clique,robust_lrr,hypergraph_clustering
+replace_planned("cluster.clique","cluster",("empirical_set",),"subspace_catalog",clique,note="Equal-width dense units with Apriori and face adjacency; no MDL pruning")
+replace_planned("cluster.low_rank_subspace","cluster",("empirical_set",),"partition",robust_lrr,note="Offline robust nuclear norm + column L21 self-representation, primal residual check")
+replace_planned("cluster.hypergraph_clustering","cluster",("empirical_set",),"partition",hypergraph_clustering,note="Normalized incidence Laplacian spectral control")
+register("offline.robust_lrr","cluster",("empirical_set",),"partition",robust_lrr,mode="offline")
+register("offline.hypergraph_clustering","cluster",("empirical_set",),"partition",hypergraph_clustering,mode="offline")

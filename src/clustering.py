@@ -11,6 +11,9 @@ def offline(name,x,**params):
         "gmm":mixture.GaussianMixture,
         "bayesian_gmm":mixture.BayesianGaussianMixture,
     }
+    if name in ("robust_lrr","hypergraph_clustering"):
+        from . import grid_subspace
+        return getattr(grid_subspace,name)(x,**params)
     from .graph_blocks import ALGORITHMS as BLOCKS
     if name in BLOCKS:return BLOCKS[name](x,**params)
     from .manifold_controls import ALGORITHMS as MANIFOLD

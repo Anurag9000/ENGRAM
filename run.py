@@ -47,7 +47,7 @@ def main():
     p=sub.add_parser("offline"); p.add_argument("--config",required=True); p.add_argument("--algorithm",required=True); p.add_argument("--params",default="{}")
     p=sub.add_parser("train-auxiliary");p.add_argument("--config",required=True)
     p=sub.add_parser("multiview-offline");p.add_argument("--config",required=True);p.add_argument("--algorithm",required=True);p.add_argument("--params",default="{}")
-    p=sub.add_parser("subspace");p.add_argument("--config",required=True);p.add_argument("--params",default="{}")
+    p=sub.add_parser("subspace");p.add_argument("--config",required=True);p.add_argument("--params",default="{}");p.add_argument("--algorithm",default="subclu",choices=["subclu","clique"])
     p=sub.add_parser("latent");p.add_argument("--config",required=True);p.add_argument("--params",default="{}")
     p=sub.add_parser("particles"); p.add_argument("--config",required=True)
     p=sub.add_parser("detect"); p.add_argument("--config",required=True)
@@ -70,7 +70,7 @@ def main():
     elif a.command=="offline": print(run_offline(config(a.config),a.algorithm,json.loads(a.params)))
     elif a.command=="train-auxiliary": print(json.dumps(train_checkpoint(config(a.config)),indent=2))
     elif a.command=="multiview-offline": print(run_multiview(config(a.config),a.algorithm,json.loads(a.params)))
-    elif a.command=="subspace": print(run_subspace(config(a.config),json.loads(a.params)))
+    elif a.command=="subspace": print(run_subspace(config(a.config),json.loads(a.params),a.algorithm))
     elif a.command=="latent": print(run_latent(config(a.config),json.loads(a.params)))
     elif a.command=="particles":
         spec=config(a.config);spec["base_config"]=config(spec.pop("base"))
