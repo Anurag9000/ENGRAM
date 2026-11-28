@@ -200,3 +200,9 @@ The other choices are `iic`, `scan`, and `vade`. These train image encoders from
     python run.py train --config configs/truncation_free_variational.json
 
 These are coordinate-optimized streaming variational controls, the latter using adaptive represented support and an explicit approximate remainder factor.
+
+    python run.py offline --config configs/temporal_slice_smoke.json --algorithm hdp_hmm --params '{"sweeps":2,"alpha":8,"gamma":0.3}'
+    python run.py offline --config configs/temporal_slice_smoke.json --algorithm sticky_hdp_hmm --params '{"sweeps":2,"alpha":8,"gamma":0.3}'
+    python run.py offline --config configs/temporal_slice_smoke.json --algorithm infinite_hsmm --params '{"sweeps":2,"alpha":8,"gamma":0.3,"duration_max":4}'
+
+These sample ordered offline paths using retrospective slice expansion and fail on resource-cap exhaustion.

@@ -44,6 +44,9 @@ def offline(name,x,**params):
     if name in ("dp_gibbs_offline","dp_split_merge_offline"):
         from . import collapsed_partition
         return getattr(collapsed_partition,name)(x,**params)
+    if name in ("hdp_hmm","sticky_hdp_hmm","infinite_hsmm"):
+        from . import slice_temporal
+        return getattr(slice_temporal,name)(x,**params)
     if name in ("temporal_mixture","hdp_hmm_weak_limit","sticky_hdp_hmm_weak_limit"):
         from . import blocked_temporal
         return getattr(blocked_temporal,name)(x,**params)

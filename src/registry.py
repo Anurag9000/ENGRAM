@@ -813,3 +813,12 @@ for name in StreamingVI.MODES:
     METHODS.pop("inference."+name,None)
     register("inference."+name,"inference",("vector",),"posterior",partial(StreamingVI,mode=name),mode="online",
              note="Coordinate optimization with explicit Beta/NIG KL; adaptive support is not exact infinite posterior")
+
+from . import slice_temporal as beam
+for name in ("hdp_hmm","sticky_hdp_hmm","infinite_hsmm"):
+    METHODS.pop("cluster."+name,None)
+    register("cluster."+name,"cluster",("empirical_set",),"partition",getattr(beam,name),mode="offline",
+             note="Retrospective slice path sampler; explicit fail-on-cap, HSMM finite duration support")
+    register("offline."+name,"cluster",("empirical_set",),"partition",getattr(beam,name),mode="offline")
+register("inference.temporal_beam","inference",("empirical_set",),"posterior_path",beam.slice_temporal,
+         note="Offline slice-augmented posterior path draws; not a convergence certificate")
