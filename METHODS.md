@@ -1,43 +1,48 @@
-# Implementation coverage (initial research implementation)
+# Method implementation coverage
 
-Status terms: implemented_unverified = source exists; tested requires executed numerical tests; validated requires independent experimental evidence. No method is publication-validated.
+The full scientific specification is in [RESEARCH_PLAN.md](RESEARCH_PLAN.md). It is substantially broader than the current implementation. A named item is not proof of a working or validated algorithm.
 
-| Area | Current implementation | Remaining |
-|---|---|---|
-| Runner | list, validate, prepare, train, sweep, resume, report, test | extract/cache, standalone calibrate/evaluate, ablate, reproduce, full resource estimates |
-| Data | synthetic and CIFAR loaders, disjoint splits, IID/blocks/emergence/recurrence | realistic drift benchmark, full shift taxonomy |
-| Encoder | pinned-revision DINOv2 4608D pointwise extraction | independent GPU check, historical reproduction, cache |
-| Neural observables | tensor forward/preactivation hooks, auxiliary losses, selected parameter/input gradients, JVP/HVP helpers | integrated gradient/activation views, attention/Fisher/spectra, additional models |
-| Statistics | incremental mean/variance/merge, covariance, Gram, entropy, summaries, rank, cross-covariance, paired CKA | broad higher-order, conditional, graph, topology, temporal library |
-| Distances | L1/L2/cosine/angular, KL/JS/Hellinger/TV, W1/KS/MMD/energy/sliced W, Bures/log-Euclidean/principal angles/DTW | further divergences and typed distribution pipelines |
-| Clustering | online DP-means, hybrid, DP-GMM, DP-vMF; offline sklearn adapters | remaining online, hierarchical, graph, deep, multi-view and Bayesian inference methods |
-| Memory | numeric-state estimate and component cap, central/diverse exemplars | exact heap/peak resource accounting, buffers, reservoirs, archives |
-| Structure | immediate births, reinforcements, capacity rejection; merge/dormancy helpers only | confirmed birth, integrated merge/split/recurrence, adaptive radii |
-| Temporal | CUSUM/EWMA/Page-Hinkley helpers | integration, null calibration and remaining detectors |
-| Fusion | fixed standardized weighted helper | multi-view learner and adaptive reliability |
-| Search | capped lazy grid, basic deduplication and vector validation | full typed AST, nested operators, costs, Pareto/halving |
-| Evaluation | separate calibration and development ARI/NMI/AMI/purity/accuracy/F1/recall | retention curves, untouched final test protocol, paired statistical analysis |
+Run:
 
-Online DP-GMM: independent normal-inverse-gamma priors, collapsed Student-t predictive, CRP support/alpha weights, MAP assignment. Online DP-vMF: fixed concentration and uniform prior on unknown mean direction; predictive integrates direction through vMF normalizer ratios. Both are sequential greedy approximations, not exact posterior sampling. Hybrid geometry uses squared centroid and nearest exemplar distances, threshold birth and exact mean accumulation. This is not the historical fixed-K experiment. Numeric memory estimate excludes Python heap overhead and immutable encoder. Checkpoints store accumulated events outside learner state; these are experiment logs and not used by the learner. Some helper operators and offline adapters are not yet exposed as end-to-end runner pipelines. No recovered expanded-mixture result or CIFAR accuracy is claimed.
+    python run.py list
+    python run.py list --family cluster
+    python run.py list --family distance
 
-See RESEARCH_PLAN.md for intended full scope when available. Every remaining family is a research implementation target, not silently approximated by a different algorithm.
+Registry states:
+- implemented_unverified: executable source exists. CPU checks cover a subset, not every operator, parameter or input domain.
+- planned: no executable algorithm registered; selecting it fails explicitly.
+- online/offline/probe/standalone are operating modes, not validity or quality claims.
 
+## End-to-end paths
 
-## Subsequent implementation additions
+| Path | Current state |
+|---|---|
+| Sample-level vector learning | DP-means, prototype–exemplar hybrid, diagonal NIG DP-GMM (collapsed Student-t MAP), fixed-concentration DP-vMF (uniform direction prior), fixed-K online K-means/soft GMM, fuzzy ART, decayed microclusters |
+| Sample-level multi-view learning | Typed expression trees and bounded representative medoids, explicit per-view scales/weights, optional delayed births, adaptive residual radii, candidate expiration, recurrence, merges, exact-history splits |
+| Window-level learning | Separate trailing-window distribution/covariance/other typed-view clustering; no semantic image accuracy claim |
+| Offline controls | scikit-learn clustering/mixture adapters plus spherical K-means, alternating medoids, fuzzy C-means, k-center, density peaks, linkage, K-subspaces and optional graph communities/HDBSCAN |
+| Historical comparator | Reconstructed DINOv2 fixed-K warm-start, hybrid score, tiny EMA and evaluator-only stream-label Hungarian mapping; original repository unavailable |
+| Evaluation | Separate many-to-one calibration; development metrics, final-test lock, fixed and refitted checkpoint probes, ARI/NMI/AMI/homogeneity/completeness/purity and class metrics |
+| Experiment control | One runner, JSON, deterministic cache, explicit configs, checkpoint/resume, capped typed expression/view search, one-field ablations, aggregate summaries |
+| Data | Synthetic and CIFAR-10/100 loading; independent splits, IID, class blocks, recurrence, overlapping emergence |
+| Neural features | DINOv2 4608D fused representation; patch/CLS/register tokens, selected pre/post module tensors, QKV/standard attention reconstruction, deterministic flip consistency, selected input/parameter gradients and sketches |
+| Standalone derivative probes | Generic hooks, JVP/HVP and auxiliary reconstruction/entropy/contrastive objectives |
+| Numerical library | Descriptive/robust statistics, discrete information, cross-covariance, CKA, HSIC, gradient conflicts, spectra, covariance/Gram, geometric/probability/transport/kernel/matrix/sequence distances, statistical tests and p-value adjustment |
 
-The initial coverage table above describes the first implementation. Subsequent commits added:
+## Scientific contracts and limitations
 
-- Expanded descriptive, robust, discrete information, spectral, gradient, dependence and temporal statistics; probability, geometric, matrix, distribution and optional graph/topology discrepancies; statistical testing and p-value adjustment helpers.
-- Typed recursive per-sample view expressions, explicit cross-token alignment, multiple weighted view distances, representative-based medoid learner with delayed birth, candidate expiry, conservative representative merge and dormancy/reactivation events.
-- DINOv2 probes for patch/CLS/register tokens, selected module pre/post responses, QKV, reconstructed standard attention probabilities, deterministic flip-consistency loss and selected parameter/input gradients. Only synthetic pipelines have CPU CI coverage; DINO probes require actual model/GPU verification.
-- Separate extract/cache, calibrate, evaluate, lock and ablate commands. The official CIFAR test is opened only by an explicitly locked final evaluation. The lock is a run-level safeguard, not proof that no one inspected the dataset elsewhere.
-- Cache keys include model weights, pointwise extraction configuration, code hash and input content; cached results are not used to fit future-dependent transformations.
-- The multiview model's medoid/representatives are bounded; merge is a heuristic on retained representatives, not a statistical equivalence proof. Candidate buffers count toward the numeric estimate. No exact split or posterior multi-view inference yet.
+- No semantic labels or task boundaries reach primary cluster updates. The stream generator and evaluator can use labels; semantic calibration is supervised. Checkpoint probes are evaluator-only.
+- DINOv2 configurations require a verified pinned revision and explicitly permitted download. CPU checks do not exercise real weights, CIFAR or GPU extraction. Reconstructed standard attention probabilities are not guaranteed to match every attention implementation.
+- DP-GMM and DP-vMF are greedy sequential allocation approximations with proper prior predictive models, not exact posterior sampling. The DP-vMF likelihood concentration is fixed; adaptive concentration is not yet implemented.
+- Multi-view distances are configured with fixed weights and scales. This is a heuristic representative-based geometry, not a Bayesian posterior. Merging uses retained representative coverage and splitting is allowed only if the complete assigned history is retained. Residual quantile radii are heuristic and not calibrated sequential coverage. The decayed microcluster control is not exact DenStream.
+- Memory accounting is an explicit numeric state estimate plus fixed per-object estimates, not exact Python heap or GPU peak accounting. Cached experiment features and evaluator probes are not learner state.
+- Final-test locking protects a particular run; it cannot prevent human inspection or external reuse of test data. The official test has not been evaluated.
+- Search is finite and capped, not exhaustive over unbounded mathematics. It supports typed expression generation and view subsets; no automatic label-free promotion or calibrated multi-view learning yet.
+- Full mathematical-domain and statistical-inference checks remain necessary for each method and input shape. Optional methods may require an extra dependency. Standalone helper functions are not all compatible with the main view grammar.
+- Historical numbers (95.87% calibration and 95.53% separate historical test) are not reproduced results. The expanded mixture and recalled cluster counts remain unrecovered.
 
-Remaining tasks include additional clustering and representation families, genuine window-level regime learner, full statistical test calibration, adaptive weights, exact memory instrumentation, historical fixed-K reproduction, comprehensive ablations and real-data validation. The registry and source should be consulted together; a listed standalone helper is not necessarily a runner-compatible configuration.
+## Remaining research implementation
 
+The full plan and src/catalog.py document outstanding methods. Major remaining work includes advanced Bayesian inference (HDP/Pitman–Yor/dependent DP/SMC), exact named density stream algorithms, deep clustering and adaptive encoders, higher-order continuous estimators and conditional testing, full curvature/Fisher/kernel extraction, graph/topological and transport families, calibrated sequential evidence and adaptive multi-view fusion, resource/Pareto scheduling, further nonstationary datasets, exact resource measurement, and independent large-scale confirmatory experiments.
 
-Additional structural experiments now support fixed or accepted-residual quantile radii, deterministic reservoir retention, recurrence, and conservative medoid split proposals only when the full assigned history is still in the exemplar bank. This avoids inventing historical support when compressed components cannot be exactly partitioned. Radius and merge/split tests are heuristic, not calibrated equivalence or posterior evidence. Pure Bayesian baselines retain immediate posterior allocations; the representative-based structural branch is separate.
-
-
-Additional native online controls: fixed-K first-K-seeded online K-means and soft diagonal online GMM (regularized weighted moments), complement-coded fuzzy ART, and a decayed-radius microcluster control with optional low-support pruning. The microcluster implementation is not exact DenStream and is registered under its own name. Fixed-K controls are not the unknown-K primary method. 
+No publication novelty, real-data accuracy, or continual-learning performance advantage is claimed.

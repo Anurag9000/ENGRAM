@@ -121,3 +121,28 @@ for name in OnlineControl.MODES:
     register("cluster."+name,"cluster",("vector",),"assignment",mode="online",
              note="Fixed-K control" if name in ("online_kmeans","online_gmm") else "Cold-start dynamic control")
 register("transform.sigmoid","transform",("vector",),"vector",lambda x:1/(1+np.exp(-np.clip(x,-700,700))))
+
+# Register implemented standalone routines not yet exposed as general runner pipelines.
+from . import temporal as temporal_ops, fusion as fusion_ops, hypothesis as hypothesis_ops
+for name,fn in [("cusum",temporal_ops.CUSUM),("ewma",temporal_ops.EWMA),("page_hinkley",temporal_ops.PageHinkley)]:
+    register("temporal."+name,"temporal",("scalar_stream",),"evidence",fn,mode="standalone")
+register("fusion.weighted","fusion",("scores","weights"),"scalar",fusion_ops.weighted,mode="standalone")
+register("stat.robust_standardize","statistic",("scalar","scalar_sample"),"scalar",fusion_ops.robust_standardize,mode="standalone")
+for name in ("holm","bh"):
+    register("test."+name,"test",("pvalues",),"pvalues",getattr(hypothesis_ops,name),mode="standalone")
+register("test.two_sample","test",("scalar_sample","scalar_sample"),"test_result",hypothesis_ops.two_sample,mode="standalone")
+register("test.permutation","test",("empirical_set","empirical_set"),"test_result",hypothesis_ops.permutation_test,mode="standalone")
+register("interaction.conditional_mi_discrete","interaction",("scalar_sample","scalar_sample","scalar_sample"),"scalar",es.conditional_mi_discrete)
+register("repr.empirical_copula","representation",("empirical_set",),"empirical_set",es.empirical_copula)
+register("repr.histogram","representation",("scalar_sample",),"probability",r.histogram)
+register("repr.shrink_covariance","representation",("empirical_set",),"spd",r.shrink_covariance)
+register("stat.characteristic","statistic",("scalar_sample","vector"),"complex_vector",es.characteristic)
+register("stat.periodogram","statistic",("sequence",),"spectral_pair",es.periodogram)
+from .catalog import PLANNED
+for family,groups in PLANNED.items():
+    for prefix,names in groups.items():
+        for name in names.split():
+            id=prefix+"."+name
+            if id not in METHODS:
+                register(id,family,(),"unknown",status="planned",mode="not_available",
+                         note="Research target only; see RESEARCH_PLAN.md")

@@ -18,7 +18,7 @@ Synthetic runs are offline-network-free. For CIFAR, explicitly configure dataset
 
 ## Current scope
 
-The online vector runner supports DP-means, prototype/exemplar hybrid, diagonal NIG collapsed DP-GMM (greedy MAP) and fixed-concentration directional DP-vMF (uniform prior on direction). It logs pre-update predictions, capacity rejection, checkpoint state and separate development metrics. Calibration maps many components to one label using a disjoint split. Official test is deliberately not evaluated by this initial runner.
+The online runner supports cold-start DP-means, prototype/exemplar hybrid, diagonal NIG collapsed DP-GMM (greedy MAP), fixed-concentration directional DP-vMF, multi-view medoids, fuzzy ART, decayed microclusters and fixed-K online controls. It logs pre-update predictions, structural events, state estimates, checkpoint state and separate development metrics. Calibration maps many components to one label using a disjoint split. Official test evaluation requires explicit run locking.
 
 See METHODS.md for status and outstanding work. The broad research design is not equivalent to implemented coverage. Tests are included; no full CIFAR or publication experiment has been executed. Dependencies in requirements-extra.txt are optional.
 
@@ -55,3 +55,5 @@ The typed view search enumerates compatible finite expression/distance pairs and
     python run.py offline --config configs/smoke.json --algorithm kmeans --params '{"n_clusters":5,"random_state":42}'
 
 Historical CIFAR reconstruction uses configs/reproduction.json after pinning the encoder. It includes 5,000-example initialization, fixed K=10 and stream-label Hungarian mapping for historical evaluation only. Missing historical source and boundary/exemplar details remain explicit reconstruction deviations. Offline comparators are transductive and never described as continual learners.
+
+See [RESEARCH_PLAN.md](RESEARCH_PLAN.md) for the complete original plan and [METHODS.md](METHODS.md) for actual implementation status. Planned entries are not executable algorithms. Use the Actions tab for CPU test results.
