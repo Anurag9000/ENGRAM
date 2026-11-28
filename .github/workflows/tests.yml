@@ -82,3 +82,5 @@ jobs:
       - run: python run.py train --config configs/d_stream.json
       - run: python run.py train --config configs/streamkmpp.json
       - run: python run.py train --config configs/online_hierarchy.json
+      - run: python run.py train --config configs/streaming_variational.json
+      - run: python run.py train --config configs/truncation_free_variational.json

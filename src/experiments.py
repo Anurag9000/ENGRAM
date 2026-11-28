@@ -28,6 +28,7 @@ from .d_stream import DStream
 from .streamkmpp import StreamKMPlusPlus
 from .online_hierarchy import OnlineHierarchy
 from .variational import VariationalDP
+from .streaming_vi import StreamingVI
 from .temporal_bayes import FranchiseHMM
 from .bayesian_views import BayesianViews
 from .views import ViewExtractor,validate_views,output_kind
@@ -99,6 +100,7 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in DensityStream.MODES: DensityStream(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in Competitive.MODES: Competitive(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in VariationalDP.MODES: VariationalDP(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in StreamingVI.MODES: StreamingVI(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in FranchiseHMM.MODES: FranchiseHMM(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in GridStream.MODES: GridStream(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in RecencyMixture.MODES: RecencyMixture(**cfg["cluster"])
@@ -129,6 +131,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in DensityStream.MODES: return DensityStream(**cfg["cluster"])
     if cfg["cluster"]["mode"] in Competitive.MODES: return Competitive(**cfg["cluster"])
     if cfg["cluster"]["mode"] in VariationalDP.MODES:return VariationalDP(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in StreamingVI.MODES:return StreamingVI(**cfg["cluster"])
     if cfg["cluster"]["mode"] in GridStream.MODES:return GridStream(**cfg["cluster"])
     if cfg["cluster"]["mode"] in RecencyMixture.MODES:return RecencyMixture(**cfg["cluster"])
     if cfg["cluster"]["mode"] in SharedDensity.MODES:return SharedDensity(**cfg["cluster"])
@@ -158,6 +161,7 @@ def restore_learner(state):
     if mode in DensityStream.MODES: return DensityStream.restore(state)
     if mode in Competitive.MODES:return Competitive.restore(state)
     if mode in VariationalDP.MODES:return VariationalDP.restore(state)
+    if mode in StreamingVI.MODES:return StreamingVI.restore(state)
     if mode in GridStream.MODES:return GridStream.restore(state)
     if mode in RecencyMixture.MODES:return RecencyMixture.restore(state)
     if mode in SharedDensity.MODES:return SharedDensity.restore(state)

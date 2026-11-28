@@ -804,3 +804,12 @@ for name in IMAGE_CLUSTER_METHODS:
     register("offline."+name+"_image","cluster",("image_set",),"partition",partial(image_partition,method=name),
              mode="offline",note="Image-set comparator, separate from vector objective control")
     _optional("torch","cluster."+name,"offline."+name+"_image")
+
+from .streaming_vi import StreamingVI
+for name in StreamingVI.MODES:
+    METHODS.pop("cluster."+name,None)
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",
+             note="Streaming CAVI against previous posterior; adaptive remainder-factor approximation where declared")
+    METHODS.pop("inference."+name,None)
+    register("inference."+name,"inference",("vector",),"posterior",partial(StreamingVI,mode=name),mode="online",
+             note="Coordinate optimization with explicit Beta/NIG KL; adaptive support is not exact infinite posterior")

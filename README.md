@@ -195,3 +195,8 @@ These finite-domain, coreset-tree and persistent CF controls have explicit scope
     python run.py deep-image --config configs/deep_image_cifar10.json --algorithm swav --allow-download
 
 The other choices are `iic`, `scan`, and `vade`. These train image encoders from scratch on the selected training split and are offline controls, not continual discovery runs. The CIFAR example is a proposed GPU configuration, not a reported result.
+
+    python run.py train --config configs/streaming_variational.json
+    python run.py train --config configs/truncation_free_variational.json
+
+These are coordinate-optimized streaming variational controls, the latter using adaptive represented support and an explicit approximate remainder factor.
