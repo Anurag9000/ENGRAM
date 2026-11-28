@@ -472,3 +472,6 @@ replace_planned("model.adaptive_encoder","model",("vector_stream",),"adaptive_le
 
 from .scheduling import brackets
 replace_planned("search.hyperband","search",("resource_levels",),"brackets",brackets,note="Hyperband bracket counts; integrated independent-rung runner, not continuation")
+
+from .structural_calibration import upper_binomial
+register("structure.null_path_upper_bound","structure",("alarm_count","path_count","failure_probability"),"scalar",upper_binomial,note="Exact one-sided binomial upper confidence bound for independent null paths")

@@ -1,0 +1,29 @@
+{
+  "base": "configs/smoke.json",
+  "axes": {
+    "cluster.penalty": [
+      0.3,
+      0.6,
+      1.2
+    ]
+  },
+  "trials": 3,
+  "horizon": 64,
+  "warmup": 16,
+  "change_at": 32,
+  "calibration_paths": 32,
+  "evaluation_paths": 16,
+  "alpha": 0.3,
+  "confidence": 0.9,
+  "nulls": [
+    "gaussian",
+    "student_t",
+    "ar1"
+  ],
+  "events": [
+    "birth"
+  ],
+  "scale": 0.1,
+  "shift": 2,
+  "seed": 42
+}
