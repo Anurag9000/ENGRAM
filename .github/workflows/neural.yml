@@ -2,7 +2,7 @@ name: Tiny neural derivative checks
 on:
   push:
     branches: [main]
-    paths: ['src/neural_geometry.py','src/neural_discrepancies.py','tests/test_neural_discrepancies.py','src/structured_models.py','tests/test_structured_models.py','src/ssl_models.py','tests/test_ssl_models.py','src/generative_models.py','tests/test_generative_models.py','src/neural_probes_extra.py','tests/test_neural_probes_extra.py','src/models.py','src/objectives.py','tests/test_auxiliary_objectives.py','src/encoder_adapters.py','src/deep_baselines.py','src/deep_cluster_controls.py','src/deep_mixture_controls.py','tests/test_deep_mixture_controls.py','tests/test_deep_cluster_controls.py','tests/test_deep_baselines.py','src/parameter_geometry.py','src/views.py','tests/test_parameter_views.py','tests/test_parameter_geometry.py','tests/test_neural_geometry.py','.github/workflows/neural.yml']
+    paths: ['src/deep_image.py','src/deep_image_experiment.py','tests/test_deep_image.py','src/neural_geometry.py','src/neural_discrepancies.py','tests/test_neural_discrepancies.py','src/structured_models.py','tests/test_structured_models.py','src/ssl_models.py','tests/test_ssl_models.py','src/generative_models.py','tests/test_generative_models.py','src/neural_probes_extra.py','tests/test_neural_probes_extra.py','src/models.py','src/objectives.py','tests/test_auxiliary_objectives.py','src/encoder_adapters.py','src/deep_baselines.py','src/deep_cluster_controls.py','src/deep_mixture_controls.py','tests/test_deep_mixture_controls.py','tests/test_deep_cluster_controls.py','tests/test_deep_baselines.py','src/parameter_geometry.py','src/views.py','tests/test_parameter_views.py','tests/test_parameter_geometry.py','tests/test_neural_geometry.py','.github/workflows/neural.yml']
   workflow_dispatch:
 jobs:
   neural:
@@ -27,3 +27,5 @@ jobs:
       - run: python -m unittest discover -s tests -p test_ssl_models.py -v
       - run: python -m unittest discover -s tests -p test_structured_models.py -v
       - run: python -m unittest discover -s tests -p test_neural_discrepancies.py -v
+      - run: python -m unittest discover -s tests -p test_deep_image.py -v
+      - run: python run.py deep-image --config configs/deep_image_smoke.json --algorithm swav

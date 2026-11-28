@@ -1,0 +1,23 @@
+{
+  "seed": 42,
+  "device": "cuda",
+  "data": {
+    "dataset": "cifar10",
+    "root": "data",
+    "stream_n": 40000,
+    "partition_seed": 42
+  },
+  "params": {
+    "k": 10,
+    "hidden": 64,
+    "latent": 128,
+    "epochs": 50,
+    "pretrain_epochs": 20,
+    "inner_epochs": 2,
+    "refine_epochs": 10,
+    "batch_size": 128,
+    "neighbors": 20,
+    "local_crops": 4
+  },
+  "output": "runs"
+}

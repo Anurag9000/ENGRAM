@@ -1,0 +1,25 @@
+{
+  "seed": 42,
+  "device": "cpu",
+  "data": {
+    "dataset": "synthetic_images",
+    "n": 16,
+    "size": 8,
+    "stream_n": 16,
+    "partition_seed": 11
+  },
+  "params": {
+    "k": 2,
+    "hidden": 4,
+    "latent": 4,
+    "epochs": 1,
+    "pretrain_epochs": 1,
+    "inner_epochs": 1,
+    "refine_epochs": 1,
+    "batch_size": 8,
+    "neighbors": 2,
+    "confidence": 0.5,
+    "local_crops": 1
+  },
+  "output": "runs"
+}

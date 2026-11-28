@@ -188,3 +188,10 @@ See METHODS.md for the exact scoped mathematical definitions and limitations.
     python run.py train --config configs/online_hierarchy.json
 
 These finite-domain, coreset-tree and persistent CF controls have explicit scope notes in METHODS.md.
+
+## Image-domain deep clustering
+
+    python run.py deep-image --config configs/deep_image_smoke.json --algorithm deepcluster
+    python run.py deep-image --config configs/deep_image_cifar10.json --algorithm swav --allow-download
+
+The other choices are `iic`, `scan`, and `vade`. These train image encoders from scratch on the selected training split and are offline controls, not continual discovery runs. The CIFAR example is a proposed GPU configuration, not a reported result.

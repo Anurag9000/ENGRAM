@@ -795,3 +795,12 @@ for cls,note in ((DStream,"Finite-domain density-only D-Stream with sporadic-gri
     for name in cls.MODES:
         METHODS.pop("cluster."+name,None)
         register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note=note)
+
+from .deep_image import METHODS as IMAGE_CLUSTER_METHODS,image_partition
+for name in IMAGE_CLUSTER_METHODS:
+    METHODS.pop("cluster."+name,None)
+    register("cluster."+name,"cluster",("image_set",),"partition",partial(image_partition,method=name),
+             mode="offline",note="Convolutional image-domain transductive training via deep-image; fixed-K control")
+    register("offline."+name+"_image","cluster",("image_set",),"partition",partial(image_partition,method=name),
+             mode="offline",note="Image-set comparator, separate from vector objective control")
+    _optional("torch","cluster."+name,"offline."+name+"_image")
