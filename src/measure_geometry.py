@@ -14,7 +14,9 @@ def csi(a,b,edges=None,smoothing=.5):
         a,b=vector(a),vector(b)
         if min(a.min(),b.min())<edges[0] or max(a.max(),b.max())>edges[-1]:raise ValueError("Samples outside fixed support")
         a=np.histogram(a,edges)[0]+smoothing;b=np.histogram(b,edges)[0]+smoothing
-    a,b=probs(a),probs(b)
+    a,b=vector(a),vector(b)
+    if edges is not None:a,b=a/a.sum(),b/b.sum()
+    a,b=probs(a,b)
     if a.shape!=b.shape:raise ValueError("Aligned bins required")
     if np.any(a<=0) or np.any(b<=0):raise ValueError("Positive smoothed mass required")
     return float(np.sum((a-b)*np.log(a/b)))

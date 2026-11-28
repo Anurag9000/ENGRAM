@@ -182,7 +182,9 @@ def train_checkpoint(spec):
     if p.exists() or p.with_suffix(".json").exists():raise FileExistsError("Checkpoint output exists")
     if not spec.get("provenance"):raise ValueError("Explicit training data provenance required")
     x=np.load(source,allow_pickle=False)
-    model,history=fit_auxiliary(spec["model"],x,**spec.get("training",{}))
+    from .ssl_models import MODES as SSL,fit_ssl
+    fit=fit_ssl if spec["model"]["id"] in SSL else fit_auxiliary
+    model,history=fit(spec["model"],x,**spec.get("training",{}))
     p.parent.mkdir(parents=True,exist_ok=True);torch.save(model.state_dict(),p)
     cfg={**spec["model"],"checkpoint":str(p),"sha256":tensor_hash(p),"provenance":spec["provenance"]}
     atomic_json(p.with_suffix(".json"),{"model":cfg,"training":spec.get("training",{}),"matrix_sha256":tensor_hash(source),"loss":history,

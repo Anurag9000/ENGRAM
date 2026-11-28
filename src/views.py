@@ -32,6 +32,10 @@ def output_kind(spec,model):
     if "source" in spec:
         source=spec["source"]
         from .generative_models import SOURCES as GENERATIVE_SOURCES
+        from .ssl_models import SOURCES as SSL_SOURCES
+        if model in SSL_SOURCES:
+            if source in SSL_SOURCES[model] or source=="raw_vector":return "vector"
+            raise ValueError("Unsupported SSL model source "+source)
         if model in GENERATIVE_SOURCES:
             if source in GENERATIVE_SOURCES[model] or source=="raw_vector":return "vector"
             raise ValueError("Unsupported generative model source "+source)

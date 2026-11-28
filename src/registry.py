@@ -683,3 +683,11 @@ replace_planned("dist.diffusion_distance","distance",("shared_cloud","point_inde
 replace_planned("dist.cross_spectral_distance","distance",("empirical_set",)*2,"scalar",mg.cross_spectral_distance,note="Two ordered channels per window, complex CSD comparison")
 replace_planned("dist.wasserstein_barycenter","representation",("empirical_sets",),"discrete_measure",mg.wasserstein_barycenter,note="Standalone fixed-support W2 linear program")
 replace_planned("dist.wasserstein_fisher_rao","distance",("empirical_set",)*2,"scalar",mg.wfr_static,note="Static entropy-transport HK convention with unit KL penalties and length scale")
+
+from . import ssl_models as ssl
+for name in ssl.MODES:
+    replace_planned("model."+name,"model",("model_spec",),"neural_model",ssl.build,note="Local vector-domain SSL training and checkpoint adapter; not full image reproduction")
+    _optional("torch","model."+name)
+for name in ("simclr_loss","vicreg_loss","barlow_loss"):
+    register("objective."+name,"objective",("paired_matrix",)*2,"scalar",getattr(ssl,name),note="Batched vector SSL objective")
+    _optional("torch","objective."+name)

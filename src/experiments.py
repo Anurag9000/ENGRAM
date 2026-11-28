@@ -30,6 +30,7 @@ from .continual_metrics import CheckpointEvaluator
 from .selection import reconstruction_score
 from .resource_metrics import resource_snapshot
 from .generative_models import MODES as GENERATIVE,architecture as generative_architecture
+from .ssl_models import MODES as SSL,architecture as ssl_architecture
 
 DEFAULT={"name":"smoke","seed":42,"device":"cpu",
     "data":{"dataset":"synthetic","n":600,"d":8,"classes":5,"partition_seed":11,
@@ -49,25 +50,25 @@ def validate(cfg):
     if cfg["stream"]["checkpoint_every"]<1: raise ValueError("Checkpoint interval")
     if cfg.get("cache",{}).get("enabled",False) and cfg["model"]["id"]=="dinov2_vitb14_reg" and not cfg["model"].get("revision"):
         raise ValueError("Pinned model revision required for caching")
-    if cfg["model"]["id"] not in ("identity","dinov2_vitb14_reg","resnet_ssl","vit_ssl")+GENERATIVE: raise ValueError("Model")
+    if cfg["model"]["id"] not in ("identity","dinov2_vitb14_reg","resnet_ssl","vit_ssl")+GENERATIVE+SSL: raise ValueError("Model")
     if cfg["model"]["id"]=="dinov2_vitb14_reg":
         import re
         if re.fullmatch(r"[0-9a-fA-F]{40}",str(cfg["model"].get("revision",""))) is None:
             raise ValueError("Full immutable model revision required")
     if cfg.get("cache",{}).get("batch_size",1)<1:raise ValueError("Positive extraction batch size")
     if cfg.get("views") and cfg.get("cache",{}).get("batch_size",1)!=1:raise ValueError("Multi-view probes currently require batch_size=1")
-    if cfg["model"]["id"] in ("resnet_ssl","vit_ssl")+GENERATIVE:
+    if cfg["model"]["id"] in ("resnet_ssl","vit_ssl")+GENERATIVE+SSL:
         import re
         m=cfg["model"]
         if not m.get("checkpoint") or not m.get("provenance") or re.fullmatch(r"[0-9a-f]{64}",str(m.get("sha256",""))) is None:
             raise ValueError("Local encoder needs checkpoint, SHA256 and provenance")
     if cfg["data"]["dataset"]!="synthetic" and cfg["model"]["id"]=="identity":
         raise ValueError("Images need a supported encoder")
-    if cfg["model"]["id"] in GENERATIVE:
-        _,d,_,_=generative_architecture(cfg["model"])
+    if cfg["model"]["id"] in GENERATIVE+SSL:
+        _,d,_,_=(generative_architecture if cfg["model"]["id"] in GENERATIVE else ssl_architecture)(cfg["model"])
         expected=cfg["data"]["d"] if cfg["data"]["dataset"]=="synthetic" else 3072
         if d!=expected:raise ValueError("Generative model input dimension mismatch")
-    if cfg["data"]["dataset"]=="synthetic" and cfg["model"]["id"] not in ("identity",)+GENERATIVE: raise ValueError("Synthetic vectors need vector-compatible encoder")
+    if cfg["data"]["dataset"]=="synthetic" and cfg["model"]["id"] not in ("identity",)+GENERATIVE+SSL: raise ValueError("Synthetic vectors need vector-compatible encoder")
     for step in cfg["transforms"]:
         m=resolve(step["id"],"transform")
         if m.inputs!=("vector",) or m.output!="vector": raise ValueError("Runner currently supports vector chains")
@@ -162,6 +163,9 @@ def feature_fn(cfg):
         m=cfg["model"]
         if m["id"]=="dinov2_vitb14_reg":
             encoder=DINO(m.get("repo","facebookresearch/dinov2"),m["revision"],cfg.get("device","cpu"),m.get("allow_download",False))
+        elif m["id"] in SSL:
+            from .ssl_models import SSLEncoder
+            encoder=SSLEncoder(m,cfg.get("device","cpu"))
         elif m["id"] in GENERATIVE:
             from .generative_models import GenerativeEncoder
             encoder=GenerativeEncoder(m,cfg.get("device","cpu"))
