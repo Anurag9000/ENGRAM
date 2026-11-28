@@ -39,6 +39,9 @@ def offline(name,x,**params):
     if name in ("dp_gibbs_offline","dp_split_merge_offline"):
         from . import collapsed_partition
         return getattr(collapsed_partition,name)(x,**params)
+    if name=="dp_factor_model":
+        from .factor_partition import dp_factor_model
+        return dp_factor_model(x,**params)
     if name in ("distance_dependent_crp","dp_student_offline"):
         from . import dependent_partition
         return getattr(dependent_partition,name)(x,**params)

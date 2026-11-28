@@ -617,3 +617,7 @@ from .drift_adapters import ADWIN,KSWIN,GraphChange
 for name,cls in (("adwin",ADWIN),("kswin",KSWIN)):
     replace_planned("temporal."+name,"temporal",("scalar_stream",),"binary_alarm",cls,note="Optional upstream River implementation; native alarm or conservative rank-calibrated path maximum")
 replace_planned("temporal.graph_change","temporal",("vector_stream",),"evidence",GraphChange,note="Adjacent-window weighted kNN graph heat-trace discrepancy")
+
+from .factor_partition import dp_factor_model
+replace_planned("cluster.dp_factor_model","cluster",("empirical_set",),"partition",dp_factor_model,note="Offline partially collapsed DP Gaussian factor-analyzer mixture; fixed factor rank, unknown occupied components")
+register("offline.dp_factor_model","cluster",("empirical_set",),"partition",dp_factor_model,mode="offline")
