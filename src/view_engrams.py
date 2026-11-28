@@ -7,6 +7,7 @@ from dataclasses import dataclass,field
 import numpy as np
 from .registry import resolve
 from .views import finite,validate_views
+from .fusion_rules import aggregate,rank_aggregation,consensus
 
 @dataclass
 class Representative:
@@ -45,7 +46,7 @@ class ViewEngram:
             raise ValueError("Invalid split policy")
         if memory_policy not in ("central_diverse","reservoir"):
             raise ValueError("Unknown memory policy")
-        if fusion_mode not in ("fixed","adaptive_margin","bounded_distance","local_margin") or not 0<fusion_rate<=1 or fusion_temperature<=0 or not 0<=fusion_min_weight<=1:
+        if fusion_mode not in ("fixed","adaptive_margin","bounded_distance","local_margin","median","maximum","rank","consensus") or not 0<fusion_rate<=1 or fusion_temperature<=0 or not 0<=fusion_min_weight<=1:
             raise ValueError("Invalid fusion policy")
         if bank_growth<=0 or (archive_after is not None and archive_after<1) or (birth_cusum is not None and birth_cusum<=0) or birth_tolerance<0:
             raise ValueError("Invalid structural policy")
@@ -93,11 +94,7 @@ class ViewEngram:
 
     def distance(self,a,b,c=None):
         d=self.view_distances(a,b);w=self.weights(c)
-        active=w>0
-        if self.params["fusion_mode"]=="bounded_distance":
-            # Bounded monotone score transform, not across-component rank voting.
-            d=np.divide(d,1+d,out=np.ones_like(d),where=np.isfinite(d))
-        return float(d[active]@w[active])
+        return aggregate(d,w,self.params["fusion_mode"])
 
     def update_reliability(self,x,c):
         p=self.params
@@ -138,7 +135,22 @@ class ViewEngram:
         x=self.prepare(x)
         if not self.components: return {"id":None,"new":True,"score":None,"probabilities":None}
         scores=[self.score(x,c) for c in self.components]
-        best=int(np.argmin(scores)); val=scores[best]
+        mode=self.params["fusion_mode"]
+        if mode in ("rank","consensus"):
+            # Relative rank chooses only among absolutely compatible components.
+            # Frozen predictions can still choose the closest available component.
+            eligible=[i for i,c in enumerate(self.components) if scores[i]<=self.radius(c)] if allow_new else list(range(len(scores)))
+            if not eligible:eligible=list(range(len(scores)))
+            w=self.params["exemplar_weight"]
+            per=[]
+            for i in eligible:
+                c=self.components[i];d=np.stack([self.view_distances(x,e) for e in c.examples])
+                per.append(d[c.medoid] if w==0 else d.min(0) if w==1 else (1-w)*d[c.medoid]+w*d.min(0))
+            ranks=(rank_aggregation if mode=="rank" else consensus)(per,self.weights())
+            j=min(range(len(eligible)),key=lambda j:(ranks[j],scores[eligible[j]],self.components[eligible[j]].id))
+            best=eligible[j]
+        else:best=int(np.argmin(scores))
+        val=scores[best]
         isnew=allow_new and val>self.radius(self.components[best])
         return {"id":None if isnew else self.components[best].id,"new":bool(isnew),
                 "score":float(val) if np.isfinite(val) else None,"probabilities":None}

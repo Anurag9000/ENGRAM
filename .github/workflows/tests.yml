@@ -51,3 +51,4 @@ jobs:
       - run: python run.py train --config configs/memory_policy.json
       - run: python run.py train --config configs/shared_density.json
       - run: python run.py train --config configs/vectorized_dp.json
+      - run: python run.py train --config configs/rank_fusion.json

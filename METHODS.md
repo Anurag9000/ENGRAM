@@ -166,3 +166,7 @@ Added bounded DBSTREAM-inspired microclusters with fading support, Gaussian-neig
 ## Block-vectorized Bayesian scoring
 
 Vector Engram DP-GMM and Pitman–Yor modes can use `score_batch_size > 1` to compute conjugate predictive log densities in bounded component blocks. All components and the new-component prior are still considered. This is a numerical acceleration of the same diagonal NIG model, not approximate indexing or a new statistical inference method. The work-byte cap bounds estimated array shape, not actual allocator peak; roundoff can affect exact ties. Scalar scoring remains the default and equivalence is tested on synthetic scores and allocation trajectories. Real large-K throughput has not yet been benchmarked.
+
+## Absolute and relative view fusion
+
+Added weighted median and maximum distance aggregation, plus weighted average ranks and winner-vote consensus across components. Relative ranks use per-view hybrid medoid/exemplar scores among absolutely compatible components; ties resolve by absolute weighted score and component ID. Novelty and candidate confirmation still use absolute distances. Structural maintenance uses absolute distances. Maximum treats all nonzero-weight views equally and weighted median can ignore minority-view disagreement; thresholds must be calibrated separately. These heuristic fusion controls are not likelihoods.

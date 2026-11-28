@@ -395,3 +395,9 @@ for name in SharedDensity.MODES:
 
 from .mixtures import nig_predictive_many
 register("inference.nig_predictive_blocked","inference",("vector","component_moments"),"log_likelihoods",nig_predictive_many,note="Exact model, bounded block vectorization; no candidate pruning")
+
+from .fusion_rules import aggregate,rank_aggregation,consensus
+for name in ("median","maximum"):
+    replace_planned("fusion."+name,"fusion",("view_distances","weights"),"scalar",partial(aggregate,mode=name),note="Integrated absolute view-distance rule")
+replace_planned("fusion.rank_aggregation","fusion",("component_view_scores","weights"),"scores",rank_aggregation,note="Weighted normalized ranks; separate absolute novelty gate")
+replace_planned("fusion.consensus","fusion",("component_view_scores","weights"),"scores",consensus,note="Weighted winner voting; separate absolute novelty gate")

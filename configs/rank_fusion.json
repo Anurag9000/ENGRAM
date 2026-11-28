@@ -1,0 +1,58 @@
+{
+  "name": "rank_fusion",
+  "seed": 42,
+  "device": "cpu",
+  "data": {
+    "dataset": "synthetic",
+    "n": 600,
+    "d": 8,
+    "classes": 5,
+    "partition_seed": 11,
+    "stream_n": 400,
+    "development_n": 100,
+    "calibration_n": 100
+  },
+  "stream": {
+    "kind": "recurrence",
+    "checkpoint_every": 100
+  },
+  "model": {
+    "id": "identity"
+  },
+  "transforms": [],
+  "views": [
+    {
+      "id": "embedding",
+      "expression": {
+        "source": "embedding"
+      },
+      "distance": "dist.l2sq",
+      "weight": 1,
+      "scale": 1
+    },
+    {
+      "id": "marginals",
+      "expression": {
+        "op": "summary",
+        "input": {
+          "source": "embedding"
+        }
+      },
+      "distance": "dist.l2",
+      "weight": 0.2,
+      "scale": 1
+    }
+  ],
+  "cluster": {
+    "mode": "view_medoid",
+    "penalty": 0.4,
+    "exemplars": 3,
+    "birth_support": 2,
+    "candidate_ttl": 100,
+    "fusion_mode": "rank"
+  },
+  "eval": {
+    "soft": false
+  },
+  "output": "runs"
+}
