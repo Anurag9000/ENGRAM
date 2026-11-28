@@ -52,3 +52,4 @@ jobs:
       - run: python run.py train --config configs/shared_density.json
       - run: python run.py train --config configs/vectorized_dp.json
       - run: python run.py train --config configs/rank_fusion.json
+      - run: python run.py offline --config configs/smoke.json --algorithm cure --params '{"k":5,"representatives":3}'

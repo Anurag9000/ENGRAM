@@ -401,3 +401,8 @@ for name in ("median","maximum"):
     replace_planned("fusion."+name,"fusion",("view_distances","weights"),"scalar",partial(aggregate,mode=name),note="Integrated absolute view-distance rule")
 replace_planned("fusion.rank_aggregation","fusion",("component_view_scores","weights"),"scores",rank_aggregation,note="Weighted normalized ranks; separate absolute novelty gate")
 replace_planned("fusion.consensus","fusion",("component_view_scores","weights"),"scores",consensus,note="Weighted winner voting; separate absolute novelty gate")
+
+from .hierarchy_baselines import ALGORITHMS as HIERARCHY
+for name,fn in HIERARCHY.items():
+    METHODS.pop("cluster."+name,None)
+    register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Bounded transductive comparator; see assumptions in METHODS.md")

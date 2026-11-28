@@ -170,3 +170,7 @@ Vector Engram DP-GMM and Pitman–Yor modes can use `score_batch_size > 1` to co
 ## Absolute and relative view fusion
 
 Added weighted median and maximum distance aggregation, plus weighted average ranks and winner-vote consensus across components. Relative ranks use per-view hybrid medoid/exemplar scores among absolutely compatible components; ties resolve by absolute weighted score and component ID. Novelty and candidate confirmation still use absolute distances. Structural maintenance uses absolute distances. Maximum treats all nonzero-weight views equally and weighted median can ignore minority-view disagreement; thresholds must be calibrated separately. These heuristic fusion controls are not likelihoods.
+
+## Additional hierarchical and density controls
+
+Added bounded full-subset CURE representative-point agglomeration, ROCK link-goodness agglomeration on a declared radius graph, shared-nearest-neighbor density clustering with DBSCAN core rules, and fixed-scale possibilistic C-means. ROCK can stop above the requested K if positive links are exhausted; PCM typicalities are not probabilities and coincident centers are possible. These are offline controls, not causal learning. Dense graph/agglomerative methods have sample caps; CURE does not implement its optional sampling/partition acceleration.

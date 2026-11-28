@@ -11,6 +11,8 @@ def offline(name,x,**params):
         "gmm":mixture.GaussianMixture,
         "bayesian_gmm":mixture.BayesianGaussianMixture,
     }
+    from .hierarchy_baselines import ALGORITHMS as HIERARCHY
+    if name in HIERARCHY:return HIERARCHY[name](x,**params)
     from .baselines import ALGORITHMS
     if name in ALGORITHMS: return ALGORITHMS[name](x,**params)
     from .extra_baselines import ALGORITHMS as EXTRA
