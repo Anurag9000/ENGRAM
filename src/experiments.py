@@ -18,6 +18,7 @@ from .calibration import fit_mapping,predict_labels
 from .evaluation import clustering,semantic
 from .continual_metrics import CheckpointEvaluator
 from .selection import reconstruction_score
+from .resource_metrics import resource_snapshot
 
 DEFAULT={"name":"smoke","seed":42,"device":"cpu",
     "data":{"dataset":"synthetic","n":600,"d":8,"classes":5,"partition_seed":11,
@@ -221,6 +222,7 @@ def run(cfg,resume=None):
     seen=set(map(int,y[splits["stream"][:start]])) if probes is not None else set()
     atomic_json(root/"status.json",{"state":"running"})
     began=time.perf_counter()
+    before_resources=resource_snapshot(cfg.get("device","cpu"),reset_gpu=True)
     def checkpoint(cursor):
         atomic_json(root/"checkpoint.json",{"cursor":cursor,"learner":learner.snapshot(),"events":events,
             "probe_state":probes.snapshot() if probes is not None else None})
@@ -256,14 +258,15 @@ def run(cfg,resume=None):
         cal=splits["calibration"]; dev=splits["development"]
         cx=[transform(x[i]) for i in cal]; dx=[transform(x[i]) for i in dev]
         before=fingerprint(learner.snapshot())
-        readout=fit_mapping(learner,cx,y[cal])
+        readout=fit_mapping(learner,cx,y[cal],soft=cfg.get("eval",{}).get("soft",False))
         pred=predict_labels(learner,dx,readout,cfg.get("eval",{}).get("soft",False))
         summary={"mode":learner.params["mode"],"components":len(learner.components),
             "state_bytes_estimate":learner.nbytes(),"rejected":learner.rejected,
             "development":{"semantic":semantic(y[dev],pred),"clustering":clustering(learner,dx,y[dev])},
             "stream_latency_s":float(sum(event["latency_s"] for event in events)),
             "runtime_this_invocation_s":time.perf_counter()-began,
-            "official_test_evaluated":False}
+            "official_test_evaluated":False,
+            "process_resources_before":before_resources,"process_resources_after":resource_snapshot(cfg.get("device","cpu"))}
         if cfg.get("eval",{}).get("label_free_selection",False):
             summary["label_free_selection"]=reconstruction_score(learner,cx,x[cal],dx,x[dev])
         assert before==fingerprint(learner.snapshot())

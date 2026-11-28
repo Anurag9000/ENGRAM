@@ -13,7 +13,7 @@ class CheckpointEvaluator:
         cal=np.flatnonzero(np.isin(self.cal_y,list(seen)))
         dev=np.flatnonzero(np.isin(self.dev_y,list(seen)))
         if not len(cal) or not len(dev): return None
-        readout=fit_mapping(model,[self.cal_x[i] for i in cal],self.cal_y[cal])
+        readout=fit_mapping(model,[self.cal_x[i] for i in cal],self.cal_y[cal],soft=self.soft)
         pred=predict_labels(model,[self.dev_x[i] for i in dev],readout,self.soft)
         refit=semantic(self.dev_y[dev],pred)
         if self.fixed_mapping is None:

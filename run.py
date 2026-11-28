@@ -14,6 +14,7 @@ from src.detector_experiment import run_detector
 from src.particle_experiment import run_particles
 from src.selection import rank_runs
 from src.design import design,assign,promote,estimate
+from src.paired_report import compare_runs
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -38,6 +39,7 @@ def main():
     p=sub.add_parser("detect"); p.add_argument("--config",required=True)
     p=sub.add_parser("regime"); p.add_argument("--config",required=True)
     p=sub.add_parser("promote");p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
+    p=sub.add_parser("compare");p.add_argument("--config",required=True)
     p=sub.add_parser("rank");p.add_argument("--group",default="runs")
     p=sub.add_parser("report"); p.add_argument("--group",default="runs")
     sub.add_parser("test")
@@ -61,6 +63,7 @@ def main():
     elif a.command=="promote":
         spec=config(a.config);spec["rungs"]=[config(p) if isinstance(p,str) else p for p in spec["rungs"]]
         print(json.dumps(promote(spec,a.dry_run),indent=2))
+    elif a.command=="compare": print(json.dumps(compare_runs(**config(a.config)),indent=2))
     elif a.command=="rank": print(json.dumps(rank_runs(a.group),indent=2))
     elif a.command=="report": print(json.dumps(report(a.group),indent=2))
     elif a.command=="resume":

@@ -43,7 +43,7 @@ def calibrate(path,beta=0.):
     x,y,splits,transform=verify_data(root,cfg)
     ids=splits["calibration"]
     before=fingerprint(model.snapshot())
-    mapping=fit_mapping(model,[transform(x[i]) for i in ids],y[ids],beta)
+    mapping=fit_mapping(model,[transform(x[i]) for i in ids],y[ids],beta,soft=cfg.get("eval",{}).get("soft",False))
     assert before==fingerprint(model.snapshot())
     atomic_json(root/"calibration"/"mapping.json",mapping)
     atomic_json(root/"calibration"/"manifest.json",{"checkpoint_hash":fingerprint(ck["learner"]),
