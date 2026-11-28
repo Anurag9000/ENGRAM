@@ -1,0 +1,7 @@
+# Optional research algorithms; install individually as needed.
+POT
+networkx
+hdbscan
+ripser
+persim
+PyWavelets
