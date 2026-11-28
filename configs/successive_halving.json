@@ -1,0 +1,20 @@
+{
+  "base": "configs/smoke.json",
+  "axes": {
+    "cluster.penalty": [
+      0.2,
+      0.4,
+      0.8,
+      1.2
+    ]
+  },
+  "trials": 4,
+  "budgets": [
+    100,
+    200,
+    400
+  ],
+  "eta": 2,
+  "max_updates": 1000,
+  "design": "sobol"
+}

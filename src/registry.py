@@ -602,3 +602,6 @@ for name in GEN_MODES:
 for name in ("vae_posterior","reconstruction_residual","flow_logdet","diffusion_score","gan_discriminator"):
     METHODS.pop("obs."+name,None)
     register("obs."+name,"observable",("model","input"),"vector",mode="probe",note="Integrated local generative checkpoint adapter, explicit objective/coordinate convention")
+
+from .continuation_search import successive_halving
+replace_planned("search.successive_halving","search",("search_spec",),"promotion_history",successive_halving,note="Same-stream prefix continuation, explicit update budget and common-target objective")

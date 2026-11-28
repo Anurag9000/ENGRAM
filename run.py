@@ -22,6 +22,7 @@ from src.latent_experiment import run_latent
 from src.subspace_experiment import run_subspace
 from src.multiview_experiment import run_multiview
 from src.generative_models import train_checkpoint
+from src.continuation_search import successive_halving
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -52,7 +53,7 @@ def main():
     p=sub.add_parser("detect"); p.add_argument("--config",required=True)
     p=sub.add_parser("regime"); p.add_argument("--config",required=True)
     p=sub.add_parser("optimize");p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
-    for cmd in ("hyperband","parallel","calibrate-structure"):
+    for cmd in ("hyperband","parallel","calibrate-structure","successive-halving"):
         p=sub.add_parser(cmd);p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("promote");p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("compare");p.add_argument("--config",required=True)
@@ -87,6 +88,9 @@ def main():
     elif a.command=="calibrate-structure":
         spec=config(a.config);spec["base_config"]=config(spec.pop("base"))
         print(json.dumps(calibrate_structure(spec,a.dry_run),indent=2))
+    elif a.command=="successive-halving":
+        spec=config(a.config);spec["base_config"]=config(spec.pop("base"))
+        print(json.dumps(successive_halving(spec,a.dry_run),indent=2))
     elif a.command=="hyperband":
         spec=config(a.config);spec["rungs"]=[config(p) if isinstance(p,str) else p for p in spec["rungs"]]
         print(json.dumps(hyperband(spec,a.dry_run),indent=2))

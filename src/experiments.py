@@ -243,12 +243,15 @@ def manifest(cfg,x,splits,model_hash):
             "model_hash":model_hash,"environment":environment(),
             "protocol":"label-blind sample-level predict-before-update"}
 
-def run(cfg,resume=None):
+def run(cfg,resume=None,stop_after=None):
     validate(cfg)
     seed_all(cfg["seed"],cfg["model"]["id"]!="identity")
     x,y,_,_,splits=prepare(cfg)
     transform,model_hash=feature_fn(cfg)
     mf=manifest(cfg,x,splits,model_hash)
+    total=len(splits["stream"])
+    end=total if stop_after is None else stop_after
+    if not isinstance(end,int) or not 1<=end<=total:raise ValueError("stop_after must be an integer prefix length")
     root=Path(resume) if resume else Path(cfg.get("output","runs"))/cfg["name"]/fingerprint(cfg)[:16]
     root.mkdir(parents=True,exist_ok=True)
     if resume:
@@ -261,6 +264,7 @@ def run(cfg,resume=None):
         start=ck["cursor"]
         if learner.time!=start: raise ValueError("Cursor mismatch")
         events=ck["events"]
+        if start>end or len(events)!=start:raise ValueError("Invalid resume prefix or event cursor")
     else:
         if (root/"status.json").exists(): raise FileExistsError("Run exists; resume or change name")
         learner=make_learner(cfg); start=0; events=[]
@@ -279,7 +283,7 @@ def run(cfg,resume=None):
         atomic_json(root/"checkpoint.json",{"cursor":cursor,"learner":learner.snapshot(),"events":events,
             "probe_state":probes.snapshot() if probes is not None else None})
     try:
-        for t,idx in enumerate(splits["stream"][start:],start):
+        for t,idx in enumerate(splits["stream"][start:end],start):
             ts=time.perf_counter()
             z=transform(x[idx])
             prediction=learner.predict(z)
@@ -296,7 +300,7 @@ def run(cfg,resume=None):
                     probes.evaluate(learner,seen,t+1)
                     assert state_hash==fingerprint(learner.snapshot())
                 checkpoint(t+1)
-        checkpoint(len(splits["stream"]))
+        checkpoint(end)
         if probes is not None: atomic_json(root/"checkpoint_metrics.json",probes.history)
         with (root/"events.jsonl").open("w") as f:
             for event in events: f.write(json.dumps(event,allow_nan=False)+"\n")
@@ -306,6 +310,21 @@ def run(cfg,resume=None):
             keys=["t","components","state_bytes_estimate","latency_s"]
             writer=csv.DictWriter(f,fieldnames=keys);writer.writeheader()
             writer.writerows({k:e[k] for k in keys} for e in events)
+        if end<total:
+            # Intermediate rungs never expose semantic evaluation or create a
+            # final calibration mapping. Only the unlabeled common target.
+            cal=splits["calibration"];dev=splits["development"]
+            cx=[transform(x[i]) for i in cal];dx=[transform(x[i]) for i in dev]
+            before=fingerprint(learner.snapshot())
+            summary={"mode":learner.params["mode"],"cursor":end,"stream_total":total,
+                     "components":len(learner.components),"state_bytes_estimate":learner.nbytes(),
+                     "stream_latency_s":float(sum(event["latency_s"] for event in events)),
+                     "official_test_evaluated":False,
+                     "label_free_selection":reconstruction_score(learner,cx,x[cal],dx,x[dev])}
+            assert before==fingerprint(learner.snapshot())
+            atomic_json(root/"prefix_summary.json",summary)
+            atomic_json(root/"status.json",{"state":"paused","cursor":end})
+            return root,summary
         # Evaluator only. Calibration does not mutate learner.
         cal=splits["calibration"]; dev=splits["development"]
         cx=[transform(x[i]) for i in cal]; dx=[transform(x[i]) for i in dev]
