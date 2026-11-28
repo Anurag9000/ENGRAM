@@ -91,3 +91,11 @@ Use the same flags for the corresponding training config. The cache is external 
     python run.py promote --config configs/promotion.json
 
 Promotion uses complete independent development rungs and label-free common-target metrics. It is not standard Hyperband continuation. Dry-run reports shape-level resource estimates.
+
+## Local encoder and deep clustering controls
+
+Local `resnet_ssl` or `vit_ssl` model configurations require `checkpoint`, `sha256`, `provenance` and an architecture matching the exported state dictionary with identity classifier. They never download weights. For an offline control:
+
+    python run.py offline --config configs/smoke.json --algorithm dec --params '{"k":5,"pretrain_epochs":2,"epochs":2}'
+
+DEC/IDEC are transductive, not continual learning methods.

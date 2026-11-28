@@ -35,16 +35,21 @@ def validate(cfg):
     if cfg["data"]["dataset"] not in ("synthetic","cifar10","cifar100"): raise ValueError("Dataset")
     if cfg["stream"]["kind"] not in ("iid","class_blocks","recurrence","emergence_overlap","gradual","rare_bursts"): raise ValueError("Stream kind")
     if cfg["stream"]["checkpoint_every"]<1: raise ValueError("Checkpoint interval")
-    if cfg.get("cache",{}).get("enabled",False) and cfg["model"]["id"]!="identity" and not cfg["model"].get("revision"):
+    if cfg.get("cache",{}).get("enabled",False) and cfg["model"]["id"]=="dinov2_vitb14_reg" and not cfg["model"].get("revision"):
         raise ValueError("Pinned model revision required for caching")
-    if cfg["model"]["id"] not in ("identity","dinov2_vitb14_reg"): raise ValueError("Model")
-    if cfg["model"]["id"]!="identity":
+    if cfg["model"]["id"] not in ("identity","dinov2_vitb14_reg","resnet_ssl","vit_ssl"): raise ValueError("Model")
+    if cfg["model"]["id"]=="dinov2_vitb14_reg":
         import re
         if re.fullmatch(r"[0-9a-fA-F]{40}",str(cfg["model"].get("revision",""))) is None:
             raise ValueError("Full immutable model revision required")
     if cfg.get("cache",{}).get("batch_size",1)<1:raise ValueError("Positive extraction batch size")
     if cfg.get("views") and cfg.get("cache",{}).get("batch_size",1)!=1:raise ValueError("Multi-view probes currently require batch_size=1")
-    if cfg["data"]["dataset"]!="synthetic" and cfg["model"]["id"]!="dinov2_vitb14_reg":
+    if cfg["model"]["id"] in ("resnet_ssl","vit_ssl"):
+        import re
+        m=cfg["model"]
+        if not m.get("checkpoint") or not m.get("provenance") or re.fullmatch(r"[0-9a-f]{64}",str(m.get("sha256",""))) is None:
+            raise ValueError("Local encoder needs checkpoint, SHA256 and provenance")
+    if cfg["data"]["dataset"]!="synthetic" and cfg["model"]["id"]=="identity":
         raise ValueError("Images need a supported encoder")
     if cfg["data"]["dataset"]=="synthetic" and cfg["model"]["id"]!="identity": raise ValueError("Synthetic vectors need identity")
     for step in cfg["transforms"]:
@@ -105,11 +110,15 @@ def feature_fn(cfg):
     else:
         from .models import DINO
         m=cfg["model"]
-        encoder=DINO(m.get("repo","facebookresearch/dinov2"),m["revision"],cfg.get("device","cpu"),m.get("allow_download",False))
+        if m["id"]=="dinov2_vitb14_reg":
+            encoder=DINO(m.get("repo","facebookresearch/dinov2"),m["revision"],cfg.get("device","cpu"),m.get("allow_download",False))
+        else:
+            from .encoder_adapters import LocalEncoder
+            encoder=LocalEncoder(m,cfg.get("device","cpu"))
         def extract(x): return encoder.extract(np.asarray(x)[None])[0]
         identity=encoder.weight_hash
     if cfg.get("views"):
-        fn=ViewExtractor(encoder,cfg["views"]).extract
+        fn=ViewExtractor(encoder,cfg["views"],model_kind=cfg["model"]["id"]).extract
         return cached_feature_fn(cfg,fn,identity,True),identity
     def apply(z):
         for step in cfg["transforms"]:

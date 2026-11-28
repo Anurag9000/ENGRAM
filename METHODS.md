@@ -110,3 +110,7 @@ Added optional per-component pre-update discrepancy margin EMA, support-dependen
 ## Finite-stick variational approximation
 
 Added a separate causal truncated stick-breaking Gaussian mixture, with expected log mixture weights, expected conjugate Gaussian log likelihood and one-pass fractional sufficient-statistic updates. Active factors are defined by a declared support threshold; the truncation is a resource/model capacity, not a class count. This is a variational assumed-density approximation, not a full batch ELBO solver or truncation-free streaming variational inference. All allocated factors count toward the numeric budget. Predictive responsibilities are approximate and not independently calibrated.
+
+## Local SSL adapters and deep controls
+
+Added torchvision ResNet-18/50 and ViT-B/16 local frozen checkpoint adapters, requiring a SHA256-verified plain state dictionary without classifier and explicit provenance. No claim that arbitrary local weights are self-supervised; source/normalization must be verified by the experimenter. These adapters support embeddings and selected activation/gradient probes, plus CNN spatial/channel Gram matrices. Actual checkpoint integration has not yet been tested with supplied SSL weights. Added offline vector DEC/IDEC with autoencoder pretraining, Student-t assignments, global target refinement and optional reconstruction objective; these transductive baselines are not online learners and require a configured fixed K.

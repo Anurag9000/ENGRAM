@@ -311,3 +311,12 @@ register("structure.cusum_birth_gate","structure",("prequential_residual",),"evi
 from .variational import VariationalDP
 register("cluster.variational_dp_truncated","cluster",("vector",),"assignment",mode="online",note="Finite stick-breaking assumed-density update; not truncation-free VI")
 register("inference.variational_dp_truncated","inference",("vector",),"posterior",VariationalDP,mode="online",note="One-pass fractional conjugate updates, not full ELBO coordinate optimization")
+
+from .encoder_adapters import LocalEncoder
+for name in LocalEncoder.MODES:
+    replace_planned("model."+name,"model",("local_checkpoint",),"encoder",LocalEncoder,note="Strict local tensor state dictionary; provenance supplied by experimenter")
+for name in ("cnn_channel_gram","cnn_spatial_gram"):
+    replace_planned("obs."+name,"observable",("model","input"),"psd",None,note="Integrated ResNet adapter probe")
+for name in ("dec","idec"):
+    METHODS.pop("cluster."+name,None)
+    register("offline."+name,"cluster",("empirical_set",),"partition",mode="offline",note="Offline autoencoder pretraining and global target refinement")

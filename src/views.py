@@ -37,6 +37,10 @@ def output_kind(spec,model):
         if source=="window":
             if model!="window": raise ValueError("Window source only for regime runner")
             return "empirical_set"
+        if model in ("resnet_ssl","vit_ssl"):
+            supported=("embedding","raw_vector","raw_pixels","activation","preactivation","firing_mask","topk_activation","activation_gradient","preactivation_gradient","gradient_times_activation","consistency_loss","input_gradient","parameter_gradient","gradient_times_weight","layer_gradient_flow")
+            if source in ("cnn_channel_gram","cnn_spatial_gram") and model=="resnet_ssl":return "psd"
+            if source not in supported:raise ValueError("Unsupported local encoder source "+source)
         if source not in ("embedding","raw_vector","raw_pixels","activation","preactivation","patch_tokens",
             "cls_token","register_tokens","parameter_gradient","input_gradient","consistency_loss","attention","qkv",
             "activation_gradient","preactivation_gradient","gradient_times_activation","hessian_trace","hessian_spectrum",
