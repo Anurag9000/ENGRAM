@@ -40,3 +40,64 @@ class DINO:
             b=norm(t.cat([.55**.5*c,.45**.5*m],dim=-1),dim=-1)
             z=norm(t.cat([.80**.5*b,.20**.5*s],dim=-1),dim=-1)
             return z.cpu().numpy()
+
+    def probe(self,image,spec):
+        """Pointwise frozen ViT probe. Tensor rows correspond to declared token axes."""
+        import torch
+        source=spec["source"]
+        if source=="embedding": return self.extract(np.asarray(image)[None])[0],""
+        x=self.preprocess(np.asarray(image)[None])
+        if source in ("patch_tokens","cls_token","register_tokens"):
+            with torch.no_grad():
+                f=self.model.forward_features(x)
+            key={"patch_tokens":"x_norm_patchtokens","cls_token":"x_norm_clstoken","register_tokens":"x_norm_regtokens"}[source]
+            return f[key][0].detach().cpu().numpy(),"patch_tokens" if source=="patch_tokens" else ""
+        if source in ("activation","preactivation","qkv","attention"):
+            values=[]
+            module=self.model.get_submodule(spec["module"])
+            if source=="preactivation":
+                handle=module.register_forward_pre_hook(lambda m,a:values.append(a[0].detach()))
+            else:
+                handle=module.register_forward_hook(lambda m,a,o:values.append(o.detach()))
+            try:
+                with torch.no_grad(): self.model.forward_features(x)
+            finally: handle.remove()
+            if len(values)!=1: raise ValueError("Probe module did not execute exactly once")
+            a=values[0]
+            if a.ndim!=3 or a.shape[0]!=1: raise ValueError("Expected batch/token/feature tensor")
+            if source=="attention":
+                heads=spec["heads"]; head=spec.get("head",0)
+                if a.shape[-1]%(3*heads) or not 0<=head<heads: raise ValueError("Invalid QKV/heads")
+                q,k,v=a.reshape(1,a.shape[1],3,heads,-1).permute(2,0,3,1,4)
+                scores=(q[0,head]@k[0,head].T)/(q.shape[-1]**.5)
+                return scores.softmax(-1).cpu().numpy(),""
+            if source=="qkv":
+                if a.shape[-1]%3: raise ValueError("QKV projection required")
+                part={"q":0,"k":1,"v":2}[spec.get("part","q")]
+                a=a.chunk(3,dim=-1)[part]
+            return a[0].cpu().numpy(),"vit_tokens"
+        if source in ("consistency_loss","input_gradient","parameter_gradient"):
+            from .objectives import consistency
+            from .representations import countsketch
+            selected=[]; old=[]
+            if source=="input_gradient": x=x.detach().requires_grad_(True)
+            if source=="parameter_gradient":
+                ps=dict(self.model.named_parameters())
+                selected=[ps[name] for name in spec["parameters"]]
+                if not selected: raise ValueError("Select parameters explicitly")
+                old=[p.requires_grad for p in selected]
+                for p in selected: p.requires_grad_(True)
+            try:
+                # Fixed deterministic horizontal flip, no labels and no updates.
+                a=self.model.forward_features(x)["x_norm_clstoken"]
+                b=self.model.forward_features(x.flip(-1))["x_norm_clstoken"]
+                loss=consistency(a,b).sum()
+                if source=="consistency_loss": return np.array([float(loss.detach().cpu())]),""
+                gs=torch.autograd.grad(loss,[x] if source=="input_gradient" else selected)
+                vectors=[g.detach().cpu().float().numpy().ravel() for g in gs]
+                arr=np.concatenate(vectors)
+                if "sketch" in spec: arr=countsketch(arr,spec["sketch"],spec.get("seed",0))
+                return arr,""
+            finally:
+                for p,flag in zip(selected,old): p.requires_grad_(flag)
+        raise ValueError("Unsupported neural source "+source)

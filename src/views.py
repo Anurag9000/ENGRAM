@@ -1,0 +1,180 @@
+"""Typed per-sample statistical view definitions and causal extraction.
+
+The sample dimension is never treated as a token dimension. DINO extraction
+handles one image at a time for state-dependent or gradient-based views.
+"""
+from dataclasses import dataclass
+import inspect
+import numpy as np
+from .registry import resolve
+from .utils import vector,unit
+from .representations import histogram,shrink_covariance
+from .statistics import covariance,gram
+from .extended_statistics import describe
+from .interactions import cross_covariance
+
+@dataclass(frozen=True)
+class Observation:
+    value: np.ndarray
+    kind: str
+    axes: tuple
+    alignment: str = ""
+
+def finite(value):
+    a=np.asarray(value,dtype=np.float64)
+    if not a.size or not np.isfinite(a).all(): raise ValueError("Empty/nonfinite view")
+    return a
+
+def compatible(actual,required):
+    return actual==required or (required=="matrix" and actual in ("psd","spd")) or (required=="psd" and actual=="spd")
+
+def output_kind(spec,model):
+    if "source" in spec:
+        source=spec["source"]
+        if source not in ("embedding","raw_vector","raw_pixels","activation","preactivation","patch_tokens",
+            "cls_token","register_tokens","parameter_gradient","input_gradient","consistency_loss","attention","qkv"):
+            raise ValueError("Unknown view source "+source)
+        if model=="identity" and source not in ("embedding","raw_vector"):
+            raise ValueError("Source requires image encoder")
+        return {"embedding":"vector","raw_vector":"vector","raw_pixels":"empirical_set",
+                "activation":"empirical_set","preactivation":"empirical_set","patch_tokens":"empirical_set",
+                "cls_token":"vector","register_tokens":"empirical_set","parameter_gradient":"vector",
+                "input_gradient":"vector","consistency_loss":"vector","attention":"matrix","qkv":"empirical_set"}[source]
+    if "input" in spec:
+        kind=output_kind(spec["input"],model)
+        op=spec.get("op")
+        allowed={"flatten":({"vector","matrix","psd","spd","empirical_set","scalar_sample"},"vector"),
+          "mean":({"empirical_set","matrix"},"vector"),
+          "quantiles":({"empirical_set","matrix"},"vector"),
+          "summary":({"vector","matrix","empirical_set","scalar_sample"},"vector"),
+          "scalar_sample":({"vector","empirical_set","matrix"},"scalar_sample"),
+          "covariance":({"empirical_set"},"psd"),
+          "shrink_covariance":({"empirical_set"},"spd"),
+          "gram":({"empirical_set"},"psd"),
+          "histogram":({"vector","scalar_sample"},"probability"),
+          "subspace":({"empirical_set"},"subspace"),
+          "row_projection":({"empirical_set"},"empirical_set"),
+          "sequence":({"vector","scalar_sample"},"sequence"),
+          "persistence":({"empirical_set"},"persistence")}
+        if op in allowed:
+            if kind not in allowed[op][0]: raise ValueError("Incompatible "+op+" with "+kind)
+            return allowed[op][1]
+        m=resolve(op)
+        if m.function is None or len(m.inputs)!=1 or not compatible(kind,m.inputs[0]):
+            raise ValueError("Incompatible unary operator "+str(op))
+        if m.output not in ("scalar","vector","matrix","psd","spd"):
+            raise ValueError("View operator must produce numerical array")
+        return "vector" if m.output=="scalar" else m.output
+    if "inputs" in spec:
+        kinds=[output_kind(s,model) for s in spec["inputs"]]
+        op=spec.get("op")
+        if op in ("concat","difference","product","ratio") and kinds and all(k=="vector" for k in kinds):
+            if op!="concat" and len(kinds)!=2: raise ValueError("Pair operation needs two inputs")
+            return "vector"
+        if op in ("joint_tokens","cross_covariance") and len(kinds)>=2 and all(k=="empirical_set" for k in kinds):
+            if op=="cross_covariance" and len(kinds)!=2: raise ValueError("Pair required")
+            return "empirical_set" if op=="joint_tokens" else "matrix"
+        if op=="outer" and kinds==["vector","vector"]: return "matrix"
+        raise ValueError("Incompatible interaction "+str(op))
+    raise ValueError("View expression needs source/input/inputs")
+
+def validate_views(views,model):
+    if not isinstance(views,list) or not views: raise ValueError("Nonempty views required")
+    names=set()
+    for view in views:
+        if view["id"] in names: raise ValueError("Duplicate view")
+        names.add(view["id"])
+        kind=output_kind(view["expression"],model)
+        m=resolve(view["distance"],"distance")
+        if m.function is None or len(m.inputs)!=2 or not all(compatible(kind,k) for k in m.inputs):
+            raise ValueError("Distance "+m.id+" incompatible with "+kind)
+        if not np.isfinite(view.get("scale",1.)) or view.get("scale",1.)<=0:
+            raise ValueError("Positive fixed scale required")
+        if not np.isfinite(view.get("weight",1.)) or view.get("weight",1.)<0:
+            raise ValueError("Nonnegative fixed weight required")
+        inspect.signature(m.function).bind(None,None,**view.get("params",{}))
+    if not any(v.get("weight",1.)>0 for v in views): raise ValueError("All weights zero")
+    return views
+
+class ViewExtractor:
+    def __init__(self,encoder,views):
+        self.encoder=encoder
+        self.views=validate_views(views,"identity" if encoder is None else "dinov2_vitb14_reg")
+
+    def extract(self,x):
+        cache={}
+        return tuple(self.eval(v["expression"],x,cache).value for v in self.views)
+
+    def source(self,s,x,cache):
+        import json
+        key=json.dumps(s,sort_keys=True)
+        if key in cache: return cache[key]
+        kind=output_kind(s,"identity" if self.encoder is None else "dinov2_vitb14_reg")
+        source=s["source"]; align=""
+        if self.encoder is None or source=="raw_vector":
+            value=np.asarray(x,float).ravel()
+            if self.encoder is not None: value=value/255.
+        elif source=="raw_pixels":
+            value=np.asarray(x,float).reshape(-1,3)/255.; align="image_pixels"
+        else:
+            value,align=self.encoder.probe(x,s)
+        a=finite(value)
+        axes=("feature",) if a.ndim==1 else ("row","feature")
+        out=Observation(a,kind,axes,align)
+        cache[key]=out
+        return out
+
+    def eval(self,s,x,cache):
+        if "source" in s: return self.source(s,x,cache)
+        op=s["op"]; p=s.get("params",{})
+        if "inputs" in s:
+            items=[self.eval(i,x,cache) for i in s["inputs"]]; a=[i.value for i in items]
+            if op=="concat": out=np.concatenate(a)
+            elif op in ("difference","product","ratio"):
+                if a[0].shape!=a[1].shape: raise ValueError("Shape mismatch")
+                if op=="difference": out=a[0]-a[1]
+                elif op=="product": out=a[0]*a[1]
+                else:
+                    eps=p.get("eps",1e-8)
+                    if eps<=0 or np.any(np.abs(a[1])<eps): raise ValueError("Unstable ratio")
+                    out=a[0]/a[1]
+            elif op=="outer": out=np.outer(*a)
+            elif op in ("joint_tokens","cross_covariance"):
+                if not items[0].alignment or any(i.alignment!=items[0].alignment for i in items) or any(len(q)!=len(a[0]) for q in a):
+                    raise ValueError("Aligned token/spatial rows required")
+                out=np.concatenate(a,axis=1) if op=="joint_tokens" else cross_covariance(*a)
+            else: raise ValueError("Unknown interaction")
+            kind=output_kind(s,"identity" if self.encoder is None else "dinov2_vitb14_reg")
+            return Observation(finite(out),kind,("feature",) if out.ndim==1 else ("row","feature"),
+                               items[0].alignment if op=="joint_tokens" else "")
+        item=self.eval(s["input"],x,cache); a=item.value; align=""
+        if op=="flatten": out=a.ravel()
+        elif op=="mean": out=a.mean(axis=0)
+        elif op=="quantiles": out=np.quantile(a,p.get("q",[.1,.5,.9]),axis=0).ravel()
+        elif op=="summary":
+            out=np.array([float(describe(a,name,axis=None)) for name in p.get("stats",["mean","std","rms","median"])])
+        elif op=="scalar_sample": out=a.ravel()
+        elif op=="covariance": out=covariance(a)
+        elif op=="shrink_covariance": out=shrink_covariance(a,**p)
+        elif op=="gram": out=gram(a)
+        elif op=="histogram": out=histogram(a,**p)
+        elif op=="subspace":
+            rank=p.get("rank",2); centered=a-a.mean(0)
+            if rank<1 or np.linalg.matrix_rank(centered)<rank: raise ValueError("Insufficient rank")
+            out=np.linalg.svd(centered,full_matrices=False)[2][:rank].T
+        elif op=="row_projection":
+            d=p["dimension"]; seed=p.get("seed",0)
+            if d<1: raise ValueError("Positive dimension")
+            mat=np.random.default_rng(seed).normal(size=(a.shape[1],d))/np.sqrt(d)
+            out=a@mat; align=item.alignment
+        elif op=="sequence": out=a.ravel()
+        elif op=="persistence":
+            from ripser import ripser
+            out=ripser(a,maxdim=p.get("maxdim",1))["dgms"][p.get("dimension",1)]
+            out=out[np.isfinite(out).all(1)]
+            if not len(out): raise ValueError("No finite persistence intervals")
+        else:
+            m=resolve(op)
+            out=m.function(a,**p)
+        kind=output_kind(s,"identity" if self.encoder is None else "dinov2_vitb14_reg")
+        return Observation(finite(np.atleast_1d(out)),kind,("feature",) if np.ndim(out)<=1 else ("row","feature"),align)

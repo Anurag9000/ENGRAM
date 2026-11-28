@@ -22,5 +22,4 @@ def load_images(name,root,download=False):
     from torchvision.datasets import CIFAR10,CIFAR100
     cls={"cifar10":CIFAR10,"cifar100":CIFAR100}[name]
     train=cls(root=root,train=True,download=download)
-    test=cls(root=root,train=False,download=download)
-    return np.asarray(train.data),np.asarray(train.targets),np.asarray(test.data),np.asarray(test.targets)
+    return np.asarray(train.data),np.asarray(train.targets),None,None

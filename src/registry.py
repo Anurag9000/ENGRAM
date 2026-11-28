@@ -106,3 +106,5 @@ register("dist.graph_spectrum","distance",("matrix","matrix"),"scalar",ed.graph_
 register("dist.sinkhorn_cost_debiased","distance",("empirical_set","empirical_set"),"scalar",ed.sinkhorn,note="Optional POT; transport-cost convention, not entropy-inclusive divergence")
 METHODS.pop("dist.persistence_bottleneck",None)
 register("dist.persistence_bottleneck","distance",("persistence","persistence"),"scalar",ed.persistence_bottleneck,note="Optional persim")
+
+register("cluster.view_medoid","cluster",("multiview",),"assignment",mode="online",note="Bounded representative-based clustering; fixed scales, delayed births and conservative representative merges")

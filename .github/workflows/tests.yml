@@ -16,4 +16,5 @@ jobs:
       - run: python run.py test
       - run: python run.py train --config configs/smoke.json
       - run: python run.py train --config configs/nonparametric.json
+      - run: python run.py train --config configs/multiview.json
       - run: python run.py sweep --config configs/combinatorial.json --dry-run

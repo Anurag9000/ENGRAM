@@ -5,6 +5,8 @@ import numpy as np
 from .data import synthetic,partition,load_images
 from .streams import order_indices
 from .engrams import Engram
+from .view_engrams import ViewEngram
+from .views import ViewExtractor,validate_views
 from .registry import resolve
 from .utils import atomic_json,fingerprint,array_hash,seed_all,environment
 from .calibration import fit_mapping,predict_labels
@@ -21,7 +23,7 @@ DEFAULT={"name":"smoke","seed":42,"device":"cpu",
 
 def validate(cfg):
     required={"name","seed","data","stream","model","transforms","cluster"}
-    allowed=required|{"device","eval","output"}
+    allowed=required|{"device","eval","output","views"}
     if required-set(cfg) or set(cfg)-allowed: raise ValueError("Missing or unknown top-level fields")
     if cfg["data"]["dataset"] not in ("synthetic","cifar10","cifar100"): raise ValueError("Dataset")
     if cfg["stream"]["kind"] not in ("iid","class_blocks","recurrence","emergence_overlap"): raise ValueError("Stream kind")
@@ -34,8 +36,21 @@ def validate(cfg):
         m=resolve(step["id"],"transform")
         if m.inputs!=("vector",) or m.output!="vector": raise ValueError("Runner currently supports vector chains")
         inspect.signature(m.function).bind(np.ones(2),**step.get("params",{}))
-    Engram(**cfg["cluster"])
+    if cfg["cluster"]["mode"]=="view_medoid":
+        if cfg["transforms"]: raise ValueError("Use view expressions instead of vector transforms")
+        validate_views(cfg["views"],cfg["model"]["id"])
+        ViewEngram(cfg["views"],**cfg["cluster"])
+    else:
+        if cfg.get("views"): raise ValueError("Views require view_medoid")
+        Engram(**cfg["cluster"])
     return cfg
+
+def make_learner(cfg):
+    if cfg["cluster"]["mode"]=="view_medoid": return ViewEngram(cfg["views"],**cfg["cluster"])
+    return Engram(**cfg["cluster"])
+
+def restore_learner(state):
+    return ViewEngram.restore(state) if state["params"]["mode"]=="view_medoid" else Engram.restore(state)
 
 def prepare(cfg):
     validate(cfg); p=cfg["data"]; name=p["dataset"]
@@ -52,12 +67,15 @@ def feature_fn(cfg):
     if cfg["model"]["id"]=="identity":
         def extract(x): return np.asarray(x,float)
         identity="identity"
+        encoder=None
     else:
         from .models import DINO
         m=cfg["model"]
         encoder=DINO(m.get("repo","facebookresearch/dinov2"),m["revision"],cfg.get("device","cpu"),m.get("allow_download",False))
         def extract(x): return encoder.extract(np.asarray(x)[None])[0]
         identity=encoder.weight_hash
+    if cfg.get("views"):
+        return ViewExtractor(encoder,cfg["views"]).extract,identity
     def transform(x):
         z=extract(x)
         for step in cfg["transforms"]:
@@ -84,13 +102,13 @@ def run(cfg,resume=None):
         for key in ("config_hash","data_hash","split_hashes","model_hash"):
             if old[key]!=mf[key]: raise ValueError("Resume fingerprint mismatch: "+key)
         ck=json.loads((root/"checkpoint.json").read_text())
-        learner=Engram.restore(ck["learner"])
+        learner=restore_learner(ck["learner"])
         start=ck["cursor"]
         if learner.time!=start: raise ValueError("Cursor mismatch")
         events=ck["events"]
     else:
         if (root/"status.json").exists(): raise FileExistsError("Run exists; resume or change name")
-        learner=Engram(**cfg["cluster"]); start=0; events=[]
+        learner=make_learner(cfg); start=0; events=[]
         atomic_json(root/"config.json",cfg); atomic_json(root/"manifest.json",mf)
     atomic_json(root/"status.json",{"state":"running"})
     began=time.perf_counter()
@@ -101,7 +119,8 @@ def run(cfg,resume=None):
             event=learner.observe(z,prediction)
             events.append({"t":t,"sample_id":int(idx),"prediction":prediction["id"],"new":prediction["new"],
                 "score":prediction["score"],"event":event["kind"],"assigned":event["id"],
-                "components":len(learner.components),"state_bytes_estimate":learner.nbytes()})
+                "components":len(learner.components),"state_bytes_estimate":learner.nbytes(),
+                "structural_detail":json.dumps({k:v for k,v in event.items() if k not in ("kind","id")},allow_nan=False)})
             if (t+1)%cfg["stream"]["checkpoint_every"]==0:
                 atomic_json(root/"checkpoint.json",{"cursor":t+1,"learner":learner.snapshot(),"events":events})
         atomic_json(root/"checkpoint.json",{"cursor":len(splits["stream"]),"learner":learner.snapshot(),"events":events})
@@ -111,7 +130,7 @@ def run(cfg,resume=None):
             writer=csv.DictWriter(f,fieldnames=list(events[0])); writer.writeheader(); writer.writerows(events)
         # Evaluator only. Calibration does not mutate learner.
         cal=splits["calibration"]; dev=splits["development"]
-        cx=np.stack([transform(x[i]) for i in cal]); dx=np.stack([transform(x[i]) for i in dev])
+        cx=[transform(x[i]) for i in cal]; dx=[transform(x[i]) for i in dev]
         before=fingerprint(learner.snapshot())
         readout=fit_mapping(learner,cx,y[cal])
         pred=predict_labels(learner,dx,readout,cfg.get("eval",{}).get("soft",False))
