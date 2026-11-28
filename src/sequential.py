@@ -82,6 +82,9 @@ class GaussianLR:
 def detector(spec):
     spec=dict(spec);name=spec.pop("id")
     if name=="bocpd":return BOCPD(**spec)
+    from .sequential_extra import GaussianGLR,GaussianMeanE,MultivariateEWMA,DirectionalMCUSUM,BoundedWindowScan
+    extra={"glr":GaussianGLR,"gaussian_mean_e":GaussianMeanE,"mewma":MultivariateEWMA,"mcusum_directional":DirectionalMCUSUM,"bounded_window_scan":BoundedWindowScan}
+    if name in extra:return extra[name](**spec)
     if name in ("sprt","shiryaev","shiryaev_roberts"):return GaussianLR(method=name,**spec)
     return WindowEvidence(method=name,**spec)
 

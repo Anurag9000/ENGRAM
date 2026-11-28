@@ -19,12 +19,15 @@ def discrete_space(axes,max_candidates=10000):
     if not axes or any(not isinstance(v,list) or not v for v in axes.values()):
         raise ValueError("Finite nonempty axes")
     keys=list(axes);levels=[axes[k] for k in keys]
-    if math.prod(map(len,levels))>max_candidates:raise ValueError("Finite candidate cap exceeded; narrow the search")
+    total=math.prod(map(len,levels))
+    if total>max_candidates or total*sum(map(len,levels))>4_000_000:raise ValueError("Finite candidate/encoding cap exceeded; narrow the search")
     if any(len({fingerprint(v) for v in a})!=len(a) for a in levels):raise ValueError("Duplicate levels")
     indices=list(product(*(range(len(a)) for a in levels)))
     values=[dict(zip(keys,[a[j] for a,j in zip(levels,idx)])) for idx in indices]
     # One-hot treats arbitrary JSON levels as categories; no invented ordinal scale.
-    enc=np.array([np.concatenate([np.eye(len(a))[j] for a,j in zip(levels,idx)]) for idx in indices])
+    offsets=np.r_[0,np.cumsum(list(map(len,levels)))[:-1]]
+    enc=np.zeros((total,sum(map(len,levels))))
+    enc[np.arange(total)[:,None],np.asarray(indices)+offsets]=1.
     return values,np.array(indices),enc
 
 def choose_candidate(indices,encoded,history,method="bayesian_optimization",seed=42,initial=4,beam=3):

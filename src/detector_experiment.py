@@ -11,9 +11,32 @@ def run_detector(cfg):
     rngs=np.random.SeedSequence(cfg.get("seed",42)).spawn(3)
     def paths(rng,n,shift=False):
         for _ in range(n):
-            a=rng.normal(size=h)
-            if shift:a[change:]+=cfg.get("mean_shift",1.)
-            yield a
+            null=cfg.get("null","gaussian");dim=cfg.get("dimension",1)
+            if dim<1:raise ValueError("Positive dimension")
+            if null=="gaussian":a=rng.normal(size=(h,dim))
+            elif null=="student_t":
+                df=cfg.get("df",5.)
+                if df<=2:raise ValueError("Finite variance Student-t null requires df>2")
+                a=rng.standard_t(df,size=(h,dim))*np.sqrt((df-2)/df)
+            elif null=="ar1":
+                rho=cfg.get("rho",.6)
+                if not -1<rho<1:raise ValueError("Stationary AR1 requires |rho|<1")
+                a=rng.normal(size=(h,dim))
+                for i in range(1,h):a[i]=rho*a[i-1]+np.sqrt(1-rho*rho)*a[i]
+            elif null=="uniform":a=rng.uniform(size=(h,dim))
+            else:raise ValueError("Unknown null")
+            if shift:
+                kind=cfg.get("shift","mean")
+                if kind=="mean":a[change:]+=cfg.get("mean_shift",1.)
+                elif kind=="variance":a[change:]*=cfg.get("variance_scale",2.)
+                elif kind=="correlation":
+                    if dim<2:raise ValueError("Correlation shift needs dimension>=2")
+                    r=cfg.get("correlation",.8)
+                    if not -1<r<1:raise ValueError("Correlation out of bounds")
+                    a[change:,1]=r*a[change:,0]+np.sqrt(1-r*r)*a[change:,1]
+                else:raise ValueError("Unknown shift")
+                if null=="uniform":a=np.clip(a,0,1)
+            yield a[:,0] if dim==1 else a
     threshold=calibrate_max(spec,paths(np.random.default_rng(rngs[0]),n),cfg.get("alpha",.05))
     null=[first_alarm(spec,x,threshold) for x in paths(np.random.default_rng(rngs[1]),n_eval)]
     alarms=[first_alarm(spec,x,threshold) for x in paths(np.random.default_rng(rngs[2]),n_eval,True)]
@@ -23,7 +46,8 @@ def run_detector(cfg):
          "prechange_alarm_fraction":float(np.mean([a is not None and a<change for a in alarms])),
          "postchange_first_detection_fraction":len(delays)/n_eval,
          "mean_detection_delay":float(np.mean(delays)) if delays else None,
-         "note":"Independent synthetic paths; first alarm only, fixed finite horizon."}
+         "null":cfg.get("null","gaussian"),"shift":cfg.get("shift","mean"),"dimension":cfg.get("dimension",1),
+         "note":"Independent synthetic paths; first alarm only, fixed finite horizon. Parametric validity is not implied by empirical calibration."}
     root=Path(cfg.get("output","runs"))/"detectors"/fingerprint(cfg)[:16]
     if (root/"summary_detector.json").exists():raise FileExistsError("Run exists")
     atomic_json(root/"config.json",cfg);atomic_json(root/"summary_detector.json",out)

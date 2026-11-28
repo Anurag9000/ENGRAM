@@ -134,3 +134,7 @@ DINO and local SSL adapters now expose `parameter_ntk`, `parameter_ggn`, `parame
 ## Finite adaptive search
 
 Added `optimize` for finite explicitly capped categorical spaces: Gaussian-process expected improvement with fixed RBF kernel on one-hot levels, elite-neighborhood beam selection, and crossover/mutation evolutionary selection. Each candidate is evaluated on a declared seed set with a common raw-target development objective plus optional coverage and state-byte penalties. No semantic or test metric participates. Completed trials are resumed by exact spec/config hashes; failures are recorded and excluded. This is a small finite-space search, not continuous Bayesian optimization, a general evolutionary population scheduler, or full Hyperband. One-hot categorical distances do not encode ordinal hyperparameter magnitudes.
+
+## Additional sequential evidence and null stress tests
+
+Added bounded known-variance Gaussian GLR, Gaussian-mean mixture likelihood-ratio e-process, specified-reference MEWMA and directional MCUSUM, and bounded-observation full-cut window scanning. The latter is ADWIN-inspired, not an exact ADWIN implementation. The e-process has a Ville threshold only under its declared iid Gaussian null and fixed prior; no universal guarantee under correlated/heavy-tailed data. `detect` now supports independent Gaussian, Student-t, stationary AR1 and uniform null paths, with controlled mean/variance/correlation changes and empirical finite-horizon calibration. The optimizer also enforces a one-hot encoding allocation cap.

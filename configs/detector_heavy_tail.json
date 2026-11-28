@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "id": "glr",
+    "window": 32,
+    "min_support": 4
+  },
+  "horizon": 128,
+  "change_at": 64,
+  "null": "student_t",
+  "df": 5,
+  "shift": "mean",
+  "mean_shift": 1.5,
+  "alpha": 0.05,
+  "calibration_paths": 99,
+  "evaluation_paths": 50,
+  "seed": 42
+}

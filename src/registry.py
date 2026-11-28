@@ -346,3 +346,10 @@ for name in pg.PARAMETER_SOURCES:
 from .optimization import choose_candidate
 for name in ("bayesian_optimization","evolutionary_search","beam_search"):
     replace_planned("search."+name,"search",("finite_candidate_space","development_history"),"candidate",partial(choose_candidate,method=name),note="Bounded finite categorical search; label-free common-target runner")
+
+from . import sequential_extra as sx
+replace_planned("temporal.glr","temporal",("scalar_stream",),"evidence",sx.GaussianGLR,note="Known-variance bounded mean-change GLR")
+replace_planned("temporal.mewma","temporal",("vector_stream",),"evidence",sx.MultivariateEWMA,note="Specified Gaussian reference covariance")
+register("temporal.mcusum_directional","temporal",("vector_stream",),"evidence",sx.DirectionalMCUSUM,note="Specified multivariate mean-shift likelihood ratio")
+register("temporal.gaussian_mean_e","temporal",("scalar_stream",),"evidence",sx.GaussianMeanE,note="Gaussian mixture LR e-process under specified iid null; log evidence")
+register("temporal.bounded_window_scan","temporal",("scalar_stream",),"evidence",sx.BoundedWindowScan,note="ADWIN-inspired finite full-cut scan, not exact ADWIN")
