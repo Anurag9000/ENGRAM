@@ -1,0 +1,36 @@
+{
+  "features": {
+    "name": "historical_smoke",
+    "seed": 42,
+    "device": "cpu",
+    "data": {
+      "dataset": "synthetic",
+      "n": 100,
+      "d": 4,
+      "classes": 3
+    },
+    "model": {
+      "id": "identity"
+    },
+    "transforms": [
+      {
+        "id": "transform.identity",
+        "params": {}
+      }
+    ],
+    "output": "runs"
+  },
+  "partition_seed": 42,
+  "stream_n": 80,
+  "warmup_n": 30,
+  "calibration_n": 20,
+  "fixed": {
+    "k": 3,
+    "n_init": 5,
+    "seed": 42,
+    "weight": 0.15,
+    "radius": 0.8,
+    "rate": 0.000001,
+    "exemplars": 3
+  }
+}

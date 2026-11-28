@@ -108,3 +108,9 @@ METHODS.pop("dist.persistence_bottleneck",None)
 register("dist.persistence_bottleneck","distance",("persistence","persistence"),"scalar",ed.persistence_bottleneck,note="Optional persim")
 
 register("cluster.view_medoid","cluster",("multiview",),"assignment",mode="online",note="Bounded representative-based clustering; fixed scales, delayed births and conservative representative merges")
+
+from .baselines import ALGORITHMS
+for name in ALGORITHMS:
+    register("offline."+name,"cluster",("empirical_set",),"partition",mode="offline",
+             note="Explicitly transductive offline comparator")
+register("offline.hdbscan","cluster",("empirical_set",),"partition",mode="offline",note="sklearn or optional hdbscan")

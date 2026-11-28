@@ -1,0 +1,44 @@
+{
+  "features": {
+    "name": "historical",
+    "seed": 42,
+    "device": "cuda",
+    "data": {
+      "dataset": "cifar10",
+      "root": "data",
+      "download": false
+    },
+    "model": {
+      "id": "dinov2_vitb14_reg",
+      "repo": "facebookresearch/dinov2",
+      "revision": "REPLACE_WITH_PINNED_GIT_SHA",
+      "allow_download": false
+    },
+    "transforms": [
+      {
+        "id": "transform.identity",
+        "params": {}
+      }
+    ],
+    "cache": {
+      "enabled": true,
+      "root": "cache"
+    },
+    "output": "runs"
+  },
+  "partition_seed": 42,
+  "stream_n": 45000,
+  "warmup_n": 5000,
+  "calibration_n": 5000,
+  "fixed": {
+    "k": 10,
+    "n_init": 20,
+    "max_iter": 300,
+    "seed": 42,
+    "weight": 0.15,
+    "radius": 0.8,
+    "rate": 0.000001,
+    "exemplars": 5,
+    "boundary_tolerance": 0.2
+  }
+}

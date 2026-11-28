@@ -11,6 +11,14 @@ def offline(name,x,**params):
         "gmm":mixture.GaussianMixture,
         "bayesian_gmm":mixture.BayesianGaussianMixture,
     }
+    from .baselines import ALGORITHMS
+    if name in ALGORITHMS: return ALGORITHMS[name](x,**params)
+    if name=="hdbscan":
+        try:
+            from sklearn.cluster import HDBSCAN
+        except ImportError:
+            from hdbscan import HDBSCAN
+        return HDBSCAN(**params).fit_predict(x)
     if name not in factories: raise ValueError("Unknown offline baseline")
     model=factories[name](**params)
     return model.fit_predict(x)

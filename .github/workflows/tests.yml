@@ -21,3 +21,5 @@ jobs:
       - run: python run.py train --config configs/continual.json
       - run: python run.py regime --config configs/regime.json
       - run: python run.py sweep --config configs/statistics.json --dry-run
+      - run: python run.py reproduce --config configs/reproduction_smoke.json
+      - run: python run.py offline --config configs/smoke.json --algorithm kmeans --params '{"n_clusters":5,"random_state":42}'

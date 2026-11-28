@@ -47,3 +47,11 @@ Only lock after choosing the final configuration independently of the official t
     python run.py regime --config configs/regime.json
 
 The typed view search enumerates compatible finite expression/distance pairs and bounded subsets, not every imaginable statistic. Regime clustering uses trailing windows and produces its own event output, not semantic image accuracy. Checkpoint probe metrics separate refitted readouts from the fixed initial readout; probe labels are evaluator-only and never feed component updates.
+
+
+## Historical and offline controls
+
+    python run.py reproduce --config configs/reproduction_smoke.json
+    python run.py offline --config configs/smoke.json --algorithm kmeans --params '{"n_clusters":5,"random_state":42}'
+
+Historical CIFAR reconstruction uses configs/reproduction.json after pinning the encoder. It includes 5,000-example initialization, fixed K=10 and stream-label Hungarian mapping for historical evaluation only. Missing historical source and boundary/exemplar details remain explicit reconstruction deviations. Offline comparators are transductive and never described as continual learners.
