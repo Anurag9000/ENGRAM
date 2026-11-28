@@ -766,3 +766,9 @@ METHODS.pop("cluster.dependent_dp",None)
 register("cluster.dependent_dp","cluster",("vector",),"assignment",mode="online",note="Independent deletion and CRP immigration dependent partition; single-path conjugate allocation")
 METHODS.pop("inference.dependent_dp",None)
 register("inference.dependent_dp","inference",("vector",),"posterior",DeletionDP,mode="online",note="Deletion-urn DP prior, conditional single-path inference; not arbitrary dependent random measure posterior")
+
+from .projected_graph_clustering import proclus,chameleon
+for name,fn in (("proclus",proclus),("chameleon",chameleon)):
+    METHODS.pop("cluster."+name,None)
+    register("cluster."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Bounded algorithmic control with documented heuristic substitutions; not original-paper numerical reproduction")
+    register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline")
