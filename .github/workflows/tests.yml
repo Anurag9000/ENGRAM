@@ -66,3 +66,4 @@ jobs:
       - run: python run.py train --config configs/extended_evaluation.json
       - run: python run.py detect --config configs/detector_kswin.json
       - run: python run.py train --config configs/som.json
+      - run: python run.py subspace --config configs/latent_features.json --params '{"max_order":2,"min_samples":2}'

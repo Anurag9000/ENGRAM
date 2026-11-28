@@ -555,3 +555,15 @@ for name in ne.FORWARD_SOURCES+ne.DERIVATIVE_SOURCES:
 replace_planned("obs.nngp","observable",("empirical_set",),"psd",ne.relu_nngp,note="Analytic infinite-width fully connected ReLU kernel; not a DINO NNGP")
 replace_planned("obs.higher_derivative","observable",("scalar_function","input","direction"),"scalar",ne.directional_derivative,note="Directional derivative order 1-5 by default, also parameter_higher_derivative view")
 replace_planned("obs.optimizer_dynamics","observable",("functional_model","parameters"),"vector",ne.virtual_optimizer,note="Single virtual SGD/momentum/RMSProp/Adam step; supplied state; no actual trajectory")
+
+from . import representation_extensions as re
+for name,fn,kind,out in (("ica",re.local_ica,"empirical_set","empirical_set"),("factor_model",re.factor_covariance,"empirical_set","psd"),
+    ("sparse_code",re.sparse_code,"empirical_set","empirical_set"),("cp_tensor",re.cp_tensor,"tensor","tensor"),
+    ("tucker_tensor",re.tucker_tensor,"tensor","tensor"),("tensor_train",re.tensor_train,"tensor","tensor"),
+    ("trajectory",re.trajectory,"scalar_sample","empirical_set"),("functional_curve",re.functional_curve,"scalar_sample","sequence"),
+    ("spectral_measure",re.spectral_measure,"scalar_sample","vector"),("hypergraph",re.hypergraph,"empirical_set","matrix")):
+    replace_planned("repr."+name,"representation",(kind,),out,fn,note="Local or fixed-coordinate numerical representation; explicit estimator assumptions")
+replace_planned("repr.dictionary","representation",("empirical_set",),"dictionary_model",re.dictionary_model,note="Standalone fitted dictionary/codes")
+replace_planned("repr.multiplex_graph","representation",("matrix",)*2,"matrix",re.multiplex_graph,note="Aligned graph layers, standalone variable arity")
+replace_planned("stat.euler_characteristic","statistic",("persistence",),"vector",re.euler_characteristic,note="Single-degree signed Betti curve contribution")
+register("interaction.hypergraph_affinity","statistic",("matrix",),"psd",re.hypergraph_affinity,note="Incidence-weighted clique affinity; not general hypergraph dependence")

@@ -7,18 +7,20 @@ def module_probe(model,forward,x,spec,rows):
     import torch
     from torch import nn
     source=spec["source"];layer=model.get_submodule(spec["module"])
-    values=[]
-    # Copy both tensors at invocation time: a downstream in-place operation
-    # must not retroactively change the observed module input/output.
-    def hook(m,a,o):
-        if not torch.is_tensor(a[0]) or not torch.is_tensor(o):raise ValueError("Tensor-valued module required")
-        values.append((a[0].detach().clone(),o.detach().clone()))
-    h=layer.register_forward_hook(hook)
+    inputs=[];outputs=[]
+    # The pre-hook captures the actual input before in-place activations.
+    def pre(m,a):
+        if not torch.is_tensor(a[0]):raise ValueError("Tensor-valued input required")
+        inputs.append(a[0].detach().clone())
+    def post(m,a,o):
+        if not torch.is_tensor(o):raise ValueError("Tensor-valued output required")
+        outputs.append(o.detach().clone())
+    h=layer.register_forward_pre_hook(pre);j=layer.register_forward_hook(post)
     try:
         with torch.no_grad():forward(x)
-    finally:h.remove()
-    if len(values)!=1:raise ValueError("Exactly one module invocation required")
-    a,b=values[0]
+    finally:h.remove();j.remove()
+    if len(inputs)!=1 or len(outputs)!=1:raise ValueError("Exactly one module invocation required")
+    a,b=inputs[0],outputs[0]
     if source=="synaptic_contribution":
         if not isinstance(layer,nn.Linear):raise ValueError("Select a linear projection")
         i=spec["coordinate"]

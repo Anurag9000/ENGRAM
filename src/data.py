@@ -37,7 +37,8 @@ def apply_shift(x,ids,kind="none",seed=42,strength=.5):
     Probe sets stay clean. Return a separate array; no label or boundary exposed.
     """
     if kind=="none":return x
-    if strength<0:raise ValueError("Nonnegative shift strength")
+    if strength<0 or not np.isfinite(strength):raise ValueError("Nonnegative finite shift strength")
+    previous=None
     rng=np.random.default_rng(seed);out=x.copy()
     for t,i in enumerate(ids):
         phase=t/max(1,len(ids)-1)
@@ -49,6 +50,29 @@ def apply_shift(x,ids,kind="none",seed=42,strength=.5):
         elif kind=="brightness":
             if a.ndim!=3:raise ValueError("Brightness needs image")
             z=a*(1+amount)
+        elif kind in ("blur","rotation","resolution","color","combined"):
+            from scipy import ndimage
+            if a.ndim!=3 or a.shape[2]!=3:raise ValueError("RGB image required")
+            if kind=="blur":z=ndimage.gaussian_filter(a,sigma=(2*amount,2*amount,0))
+            elif kind=="rotation":z=ndimage.rotate(a,30*amount,axes=(0,1),reshape=False,order=1,mode="reflect")
+            elif kind=="resolution":
+                h,w=a.shape[:2];s=max(1,int(round(1+3*amount)))
+                z=np.repeat(np.repeat(a[::s,::s],s,axis=0),s,axis=1)[:h,:w]
+            elif kind=="color":z=a*np.array([1+amount,1.,max(0,1-amount)])[None,None,:]
+            else:z=ndimage.gaussian_filter(a,sigma=(amount,amount,0))*(1+amount)+rng.normal(scale=10*amount,size=a.shape)
+        elif kind in ("variance","heavy_tail","outlier","autocorrelation","mean","missing_zero"):
+            if a.ndim!=1:raise ValueError("Vector shift required")
+            if kind=="variance":z=a*(1+amount)
+            elif kind=="heavy_tail":z=a+amount*rng.standard_t(3,size=a.shape)/np.sqrt(3)
+            elif kind=="outlier":z=a+rng.normal(scale=10*amount,size=a.shape) if rng.random()<.1 else a
+            elif kind=="mean":z=a+amount
+            elif kind=="missing_zero":
+                if strength>1:raise ValueError("Missingness probability <=1")
+                z=np.where(rng.random(a.shape)<amount,0,a)
+            else:
+                rho=min(.99,amount)
+                z=a if previous is None else (1-rho)*a+rho*previous
+                previous=z.copy()
         elif kind=="covariance_rotation":
             if a.ndim!=1 or len(a)<2:raise ValueError("Rotation needs vector")
             z=a.copy();theta=amount*np.pi

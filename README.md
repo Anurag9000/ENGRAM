@@ -168,3 +168,5 @@ Remove `--dry-run` to execute. GPU slots must be explicitly configured as `cuda:
 Structural-policy null-path calibration: `python run.py calibrate-structure --config configs/structure_calibration.json --dry-run`. Use independent synthetic null paths, report the attainable confidence bound, and do not transfer a simulated guarantee to real streams without verification.
 
 Overlapping latent-feature control: `python run.py latent --config configs/latent_features.json --params '{"sweeps":10}'`.
+
+Overlapping subspace enumeration: `python run.py subspace --config configs/latent_features.json --params '{"max_order":2,"min_samples":2}'`. Results are catalogs of subspaces and memberships, not exclusive semantic partitions.
