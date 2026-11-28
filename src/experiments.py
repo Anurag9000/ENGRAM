@@ -5,6 +5,7 @@ import numpy as np
 from .data import synthetic,partition,load_images,apply_shift
 from .streams import order_indices
 from .engrams import Engram
+from .indexed_engrams import IndexedEngram
 from .view_engrams import ViewEngram
 from .online_controls import OnlineControl
 from .bayesian_full import FullDP
@@ -82,6 +83,7 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in GridStream.MODES: GridStream(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in RecencyMixture.MODES: RecencyMixture(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in SharedDensity.MODES: SharedDensity(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in IndexedEngram.MODES: IndexedEngram(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -97,6 +99,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in GridStream.MODES:return GridStream(**cfg["cluster"])
     if cfg["cluster"]["mode"] in RecencyMixture.MODES:return RecencyMixture(**cfg["cluster"])
     if cfg["cluster"]["mode"] in SharedDensity.MODES:return SharedDensity(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in IndexedEngram.MODES:return IndexedEngram(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -112,6 +115,7 @@ def restore_learner(state):
     if mode in GridStream.MODES:return GridStream.restore(state)
     if mode in RecencyMixture.MODES:return RecencyMixture.restore(state)
     if mode in SharedDensity.MODES:return SharedDensity.restore(state)
+    if mode in IndexedEngram.MODES:return IndexedEngram.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):

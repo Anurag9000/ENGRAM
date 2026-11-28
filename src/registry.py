@@ -416,3 +416,8 @@ replace_planned("dist.graphlet_kernel","kernel",("matrix",)*2,"scalar",mx.graphl
 replace_planned("stat.graph_motifs","statistic",("matrix",),"vector",mx.graphlet_signature,note="Induced three-node graphlet counts")
 register("stat.acf_signature","statistic",("scalar_sample",),"vector",mx.acf_signature)
 register("repr.transition_matrix","representation",("sequence",),"matrix",mx.transition_signature)
+
+from .indexed_engrams import IndexedEngram,ProjectionIndex
+for name in IndexedEngram.MODES:
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="P-stable LSH shortlist with exact reranking and full novelty fallback")
+replace_planned("memory.approximate_index","memory",("component_vectors",),"candidate_ids",ProjectionIndex,note="Incrementally updated Euclidean projection hash index, integrated geometric Engram")
