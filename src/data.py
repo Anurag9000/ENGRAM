@@ -30,3 +30,29 @@ def official_test(name,root,download=False):
     cls={"cifar10":CIFAR10,"cifar100":CIFAR100}[name]
     test=cls(root=root,train=False,download=download)
     return np.asarray(test.data),np.asarray(test.targets)
+
+
+def apply_shift(x,ids,kind="none",seed=42,strength=.5):
+    """Evaluator-side covariate shift, applied only to listed stream samples.
+    Probe sets stay clean. Return a separate array; no label or boundary exposed.
+    """
+    if kind=="none":return x
+    if strength<0:raise ValueError("Nonnegative shift strength")
+    rng=np.random.default_rng(seed);out=x.copy()
+    for t,i in enumerate(ids):
+        phase=t/max(1,len(ids)-1)
+        a=x[i].astype(float)
+        amount=strength*max(0,1-abs(phase-.5)*4)
+        if kind=="noise":
+            scale=255 if x.dtype==np.uint8 else 1.
+            z=a+rng.normal(scale=amount*scale,size=a.shape)
+        elif kind=="brightness":
+            if a.ndim!=3:raise ValueError("Brightness needs image")
+            z=a*(1+amount)
+        elif kind=="covariance_rotation":
+            if a.ndim!=1 or len(a)<2:raise ValueError("Rotation needs vector")
+            z=a.copy();theta=amount*np.pi
+            z[:2]=np.array([[np.cos(theta),-np.sin(theta)],[np.sin(theta),np.cos(theta)]])@a[:2]
+        else:raise ValueError("Unknown shift")
+        out[i]=np.clip(z,0,255).astype(x.dtype) if x.dtype==np.uint8 else z
+    return out

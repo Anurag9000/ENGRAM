@@ -2,7 +2,7 @@
 import json,csv,time,inspect
 from pathlib import Path
 import numpy as np
-from .data import synthetic,partition,load_images
+from .data import synthetic,partition,load_images,apply_shift
 from .streams import order_indices
 from .engrams import Engram
 from .view_engrams import ViewEngram
@@ -32,7 +32,7 @@ def validate(cfg):
     allowed=required|{"device","eval","output","views","cache"}
     if required-set(cfg) or set(cfg)-allowed: raise ValueError("Missing or unknown top-level fields")
     if cfg["data"]["dataset"] not in ("synthetic","cifar10","cifar100"): raise ValueError("Dataset")
-    if cfg["stream"]["kind"] not in ("iid","class_blocks","recurrence","emergence_overlap"): raise ValueError("Stream kind")
+    if cfg["stream"]["kind"] not in ("iid","class_blocks","recurrence","emergence_overlap","gradual","rare_bursts"): raise ValueError("Stream kind")
     if cfg["stream"]["checkpoint_every"]<1: raise ValueError("Checkpoint interval")
     if cfg.get("cache",{}).get("enabled",False) and cfg["model"]["id"]!="identity" and not cfg["model"].get("revision"):
         raise ValueError("Pinned model revision required for caching")
@@ -89,6 +89,8 @@ def prepare(cfg):
         x,y,tx,ty=load_images(name,p.get("root","data"),p.get("download",False))
     splits=partition(len(x),p["stream_n"],p["development_n"],p["calibration_n"],p["partition_seed"])
     splits["stream"]=order_indices(splits["stream"],y,cfg["stream"]["kind"],cfg["seed"])
+    shift=cfg["stream"].get("shift",{})
+    x=apply_shift(x,splits["stream"],shift.get("kind","none"),cfg["seed"],shift.get("strength",.5))
     return x,y,tx,ty,splits
 
 def feature_fn(cfg):

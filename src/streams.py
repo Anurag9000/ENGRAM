@@ -23,4 +23,23 @@ def order_indices(ids,labels,kind="iid",seed=42):
                 result.append(avail[int(rng.integers(len(avail)))].pop())
         result.extend(rng.permutation([i for g in groups for i in g]).tolist())
         return np.asarray(result,dtype=int)
+    if kind=="gradual":
+        # Each phase shifts the sampling preference to an adjacent class,
+        # while all classes retain a positive sampling probability.
+        result=[];n=len(ids)
+        for t in range(n):
+            p=t/max(1,n-1)*(len(groups)-1);centers=np.arange(len(groups))
+            w=np.exp(-.5*((centers-p)/.75)**2)+.03
+            w*=np.array([bool(g) for g in groups]);w/=w.sum()
+            j=int(rng.choice(len(groups),p=w));result.append(groups[j].pop())
+        return np.array(result)
+    if kind=="rare_bursts":
+        # Release a subset of each class late; no duplication or omitted IDs.
+        delayed=[];normal=[]
+        for j,g in enumerate(groups):
+            cut=len(g)//2 if j==0 else len(g)//10
+            delayed.extend(g[:cut]);normal.extend(g[cut:])
+        a=rng.permutation(normal);b=rng.permutation(delayed)
+        t=len(a)*2//3
+        return np.r_[a[:t],b,a[t:]].astype(int)
     raise ValueError("Unknown stream kind: "+kind)

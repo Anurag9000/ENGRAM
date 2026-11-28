@@ -83,3 +83,11 @@ CIFAR-10, CIFAR-100 and historical reproduction configs now pin upstream DINOv2 
     python run.py train --config configs/cifar10.json --allow-download
 
 Use the same flags for the corresponding training config. The cache is external to the learner; it only exposes requested per-image features. Vector embedding extraction supports fixed batches; multi-view and derivative probes stay at batch size one. The pinned source revision is verified upstream, but this repository has not yet verified a real DINOv2 GPU run. Download permission is explicit; do not interpret this as a reproduced benchmark.
+
+## Experimental design and promotion
+
+    python run.py train --config configs/shifted.json
+    python run.py promote --config configs/promotion.json --dry-run
+    python run.py promote --config configs/promotion.json
+
+Promotion uses complete independent development rungs and label-free common-target metrics. It is not standard Hyperband continuation. Dry-run reports shape-level resource estimates.

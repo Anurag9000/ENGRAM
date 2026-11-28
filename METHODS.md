@@ -94,3 +94,7 @@ Added conditional discrete entropy, continuous kNN conditional MI, discrete tran
 ## Competitive and spectral controls
 
 Added causal fixed-K spherical means, stochastic L1 medians, bounded reservoir L1 medoids, and growing neural gas with aged edges, accumulated errors, insertion and resource limits. The medoid and median variants are sequential approximations, not exact batch optima. Added offline RBF kernel K-means, normalized/ratio cuts, Markov clustering, NMF/dictionary/Isomap clustering and optional Leiden. Dense affinity algorithms use sample caps; offline controls do not qualify as continual discovery.
+
+## Experiment designs and independent promotion
+
+Finite Sobol, Latin hypercube, random and regular two-level half-fraction designs are available. Discrete collisions are deduplicated and deterministic fill is used if required. `promote` screens candidates on explicitly supplied complete development protocols, ranks by label-free Pareto layers and promotes between independent rungs; it does not resume short prefixes, implement standard Hyperband, or examine test labels. Shape-level resource estimates are not measured peak allocations. Added gradual/rare-burst orderings and evaluator-side temporary noise, brightness and vector rotation shifts; all preserve disjoint probe sets. These are controlled synthetic/covariate benchmarks, not evidence of realistic continual-learning superiority.

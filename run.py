@@ -13,6 +13,7 @@ from src.offline_experiment import run_offline
 from src.detector_experiment import run_detector
 from src.particle_experiment import run_particles
 from src.selection import rank_runs
+from src.design import design,assign,promote,estimate
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -36,6 +37,7 @@ def main():
     p=sub.add_parser("particles"); p.add_argument("--config",required=True)
     p=sub.add_parser("detect"); p.add_argument("--config",required=True)
     p=sub.add_parser("regime"); p.add_argument("--config",required=True)
+    p=sub.add_parser("promote");p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("rank");p.add_argument("--group",default="runs")
     p=sub.add_parser("report"); p.add_argument("--group",default="runs")
     sub.add_parser("test")
@@ -56,6 +58,9 @@ def main():
     elif a.command=="calibrate": print(json.dumps(calibrate(a.run,a.beta),indent=2))
     elif a.command=="evaluate": print(json.dumps(evaluate(a.run,a.split),indent=2))
     elif a.command=="lock": print(json.dumps(lock(a.run),indent=2))
+    elif a.command=="promote":
+        spec=config(a.config);spec["rungs"]=[config(p) if isinstance(p,str) else p for p in spec["rungs"]]
+        print(json.dumps(promote(spec,a.dry_run),indent=2))
     elif a.command=="rank": print(json.dumps(rank_runs(a.group),indent=2))
     elif a.command=="report": print(json.dumps(report(a.group),indent=2))
     elif a.command=="resume":
@@ -70,12 +75,14 @@ def main():
             candidates,coverage=view_grid(base,space,spec["max_trials"])
             print(json.dumps({"view_search":coverage}),file=sys.stderr)
         else:
-            candidates=grid(base,spec["grid"],spec["max_trials"])
+            if spec.get("design"):
+                candidates=(assign(base,v) for v in design(spec["grid"],spec["max_trials"],spec["design"],spec.get("seed",42)))
+            else:candidates=grid(base,spec["grid"],spec["max_trials"])
         failures=0
         for cfg in candidates:
             try:
                 validate(cfg)
-                if a.dry_run: print(json.dumps(cfg,sort_keys=True))
+                if a.dry_run: print(json.dumps({"config":cfg,"resource_estimate":estimate(cfg)},sort_keys=True))
                 else:
                     from src.utils import fingerprint
                     path=Path(cfg.get("output","runs"))/cfg["name"]/fingerprint(cfg)[:16]

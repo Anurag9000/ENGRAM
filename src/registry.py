@@ -283,3 +283,8 @@ from .extra_baselines import ALGORITHMS as EXTRA
 for name in EXTRA:
     METHODS.pop("cluster."+name,None)
     register("offline."+name,"cluster",("empirical_set",),"partition",mode="offline",note="Transductive comparator")
+
+from .design import design
+for name in ("sobol","latin_hypercube","fractional_factorial"):
+    replace_planned("search."+name,"search",("finite_axes",),"configurations",partial(design,method=name),note="Finite discrete design; collisions deduplicated")
+register("search.independent_rung_promotion","search",("development_protocols",),"configurations",mode="runner",note="Independent full development rungs, not standard continuation Hyperband")
