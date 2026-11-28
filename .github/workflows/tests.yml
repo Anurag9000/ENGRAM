@@ -25,3 +25,4 @@ jobs:
       - run: python run.py offline --config configs/smoke.json --algorithm kmeans --params '{"n_clusters":5,"random_state":42}'
       - run: python run.py train --config configs/baseline.json
       - run: python run.py train --config configs/full_covariance.json
+      - run: python run.py detect --config configs/detector.json

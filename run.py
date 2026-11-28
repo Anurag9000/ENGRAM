@@ -10,6 +10,7 @@ from src.operations import extract_cache,calibrate,evaluate,lock
 from src.regimes import run_regime
 from src.reproduction import run_reproduction
 from src.offline_experiment import run_offline
+from src.detector_experiment import run_detector
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -30,6 +31,7 @@ def main():
     p=sub.add_parser("resume"); p.add_argument("--run",required=True)
     p=sub.add_parser("reproduce"); p.add_argument("--config",required=True)
     p=sub.add_parser("offline"); p.add_argument("--config",required=True); p.add_argument("--algorithm",required=True); p.add_argument("--params",default="{}")
+    p=sub.add_parser("detect"); p.add_argument("--config",required=True)
     p=sub.add_parser("regime"); p.add_argument("--config",required=True)
     p=sub.add_parser("report"); p.add_argument("--group",default="runs")
     sub.add_parser("test")
@@ -40,6 +42,7 @@ def main():
         return 0 if result.wasSuccessful() else 1
     elif a.command=="reproduce": print(run_reproduction(config(a.config)))
     elif a.command=="offline": print(run_offline(config(a.config),a.algorithm,json.loads(a.params)))
+    elif a.command=="detect": print(run_detector(config(a.config)))
     elif a.command=="regime":
         spec=config(a.config);spec["base_config"]=config(spec.pop("base"))
         print(run_regime(spec))

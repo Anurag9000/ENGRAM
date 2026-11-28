@@ -57,7 +57,7 @@ def view_grid(base,space,max_trials):
                 yield c
     return islice(generate(),max_trials),{"compatible_views":len(catalog),"rejected":invalid}
 
-def expression_space(sources,unary,binary,max_depth=1,max_expressions=1000):
+def expression_space(sources,unary,binary,max_depth=1,max_expressions=1000,higher=None):
     """Bounded typed expression generation; validity is checked by view_catalog.
 
     Each operator has id and optional params. No arbitrary code evaluation.
@@ -71,6 +71,7 @@ def expression_space(sources,unary,binary,max_depth=1,max_expressions=1000):
             seen.add(h);pool.append(x);return True
         return False
     for s in sources: add(s)
+    higher=higher or []
     for _ in range(max_depth):
         prior=list(pool)
         for x in prior:
@@ -82,5 +83,11 @@ def expression_space(sources,unary,binary,max_depth=1,max_expressions=1000):
                 add({"op":op["id"],"inputs":[a,b],"params":op.get("params",{})})
                 if op.get("directional",False):
                     add({"op":op["id"],"inputs":[b,a],"params":op.get("params",{})})
+                if len(pool)>=max_expressions:return pool
+        for op in higher:
+            arity=op.get("arity",3)
+            if arity<3:raise ValueError("Higher-order operator arity >=3")
+            for group in combinations(prior,arity):
+                add({"op":op["id"],"inputs":list(group),"params":op.get("params",{})})
                 if len(pool)>=max_expressions:return pool
     return pool

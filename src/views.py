@@ -58,7 +58,10 @@ def output_kind(spec,model):
           "subspace":({"empirical_set"},"subspace"),
           "row_projection":({"empirical_set"},"empirical_set"),
           "sequence":({"vector","scalar_sample"},"sequence"),
-          "persistence":({"empirical_set"},"persistence")}
+          "persistence":({"empirical_set"},"persistence"),
+          "column":({"empirical_set"},"scalar_sample"),
+          "discretize":({"empirical_set"},"discrete_matrix"),
+          "positive":({"vector"},"vector")}
         if op in allowed:
             if kind not in allowed[op][0]: raise ValueError("Incompatible "+op+" with "+kind)
             return allowed[op][1]
@@ -78,7 +81,15 @@ def output_kind(spec,model):
             if op=="cross_covariance" and len(kinds)!=2: raise ValueError("Pair required")
             return "empirical_set" if op=="joint_tokens" else "matrix"
         if op=="outer" and kinds==["vector","vector"]: return "matrix"
-        raise ValueError("Incompatible interaction "+str(op))
+        m=resolve(op,"interaction")
+        if m.function is None or not (len(kinds)==len(m.inputs) or op=="interaction.dhsic" and len(kinds)>=2):
+            raise ValueError("Invalid interaction arity")
+        expected=m.inputs if op!="interaction.dhsic" else ("paired_matrix",)*len(kinds)
+        if not all(compatible(k,r) or k=="empirical_set" and r=="paired_matrix" for k,r in zip(kinds,expected)):
+            raise ValueError("Incompatible interaction types")
+        if m.output not in ("scalar","vector","matrix","psd","spd"):
+            raise ValueError("Unsupported interaction output")
+        return "vector" if m.output=="scalar" else m.output
     raise ValueError("View expression needs source/input/inputs")
 
 def validate_views(views,model):
@@ -150,7 +161,12 @@ class ViewExtractor:
                 if not items[0].alignment or any(i.alignment!=items[0].alignment for i in items) or any(len(q)!=len(a[0]) for q in a):
                     raise ValueError("Aligned token/spatial rows required")
                 out=np.concatenate(a,axis=1) if op=="joint_tokens" else cross_covariance(*a)
-            else: raise ValueError("Unknown interaction")
+            else:
+                m=resolve(op,"interaction")
+                if not items[0].alignment or any(i.alignment!=items[0].alignment for i in items) or any(len(q)!=len(a[0]) for q in a):
+                    raise ValueError("Aligned sample/token rows required")
+                out=m.function(*a,**p)
+            out=np.atleast_1d(out)
             kind=output_kind(s,self.model_kind)
             return Observation(finite(out),kind,("feature",) if out.ndim==1 else ("row","feature"),
                                items[0].alignment if op=="joint_tokens" else "")
@@ -175,6 +191,16 @@ class ViewExtractor:
             mat=np.random.default_rng(seed).normal(size=(a.shape[1],d))/np.sqrt(d)
             out=a@mat; align=item.alignment
         elif op=="sequence": out=a.ravel()
+        elif op=="column":
+            out=a[:,p["index"]];align=item.alignment
+        elif op=="discretize":
+            edges=vector(p["edges"])
+            if np.any(np.diff(edges)<=0):raise ValueError("Sorted bin edges required")
+            out=np.digitize(a,edges);align=item.alignment
+        elif op=="positive":
+            eps=p.get("eps",1e-8)
+            if eps<=0:raise ValueError("Positive epsilon")
+            out=np.abs(a)+eps
         elif op=="persistence":
             from ripser import ripser
             out=ripser(a,maxdim=p.get("maxdim",1))["dgms"][p.get("dimension",1)]

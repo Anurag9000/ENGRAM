@@ -188,3 +188,9 @@ for name in ("levenshtein","functional_lp","sobolev"):
     replace_planned("dist."+name,"distance",("sequence","sequence"),"scalar",getattr(advd,name))
 replace_planned("dist.characteristic_distance","distance",("scalar_sample","scalar_sample"),"scalar",advd.characteristic_distance)
 replace_planned("dist.persistence_wasserstein","distance",("persistence","persistence"),"scalar",advd.persistence_wasserstein,"Optional persim")
+
+from . import sequential as seq
+for name in ("bocpd","mosum","kernel_change","energy_change","hotelling","sprt","shiryaev","shiryaev_roberts"):
+    cls=seq.BOCPD if name=="bocpd" else partial(seq.GaussianLR,method=name) if name in ("sprt","shiryaev","shiryaev_roberts") else partial(seq.WindowEvidence,method=name)
+    replace_planned("temporal."+name,"temporal",("scalar_stream",),"evidence",cls,note="Causal evidence score; independent finite-horizon threshold calibration")
+register("temporal.kswin_fixed","temporal",("scalar_stream",),"evidence",partial(seq.WindowEvidence,method="kswin_fixed"),note="Adjacent fixed windows, not exact KSWIN")

@@ -1,0 +1,13 @@
+{
+  "detector": {
+    "id": "mosum",
+    "window": 16
+  },
+  "horizon": 128,
+  "change_at": 64,
+  "alpha": 0.05,
+  "calibration_paths": 99,
+  "evaluation_paths": 50,
+  "mean_shift": 1.5,
+  "seed": 42
+}
