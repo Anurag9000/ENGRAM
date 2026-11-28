@@ -57,3 +57,11 @@ The typed view search enumerates compatible finite expression/distance pairs and
 Historical CIFAR reconstruction uses configs/reproduction.json after pinning the encoder. It includes 5,000-example initialization, fixed K=10 and stream-label Hungarian mapping for historical evaluation only. Missing historical source and boundary/exemplar details remain explicit reconstruction deviations. Offline comparators are transductive and never described as continual learners.
 
 See [RESEARCH_PLAN.md](RESEARCH_PLAN.md) for the complete original plan and [METHODS.md](METHODS.md) for actual implementation status. Planned entries are not executable algorithms. Use the Actions tab for CPU test results.
+
+## Bayesian posterior and detector experiments
+
+    python run.py train --config configs/full_covariance.json
+    python run.py particles --config configs/particles.json
+    python run.py detect --config configs/detector.json
+
+Particle mixtures report marginal predictive density, ESS, resampling and posterior component count, not a fictitious global ID across differently partitioned particles. Sequential detectors use independently generated null paths for finite-horizon threshold calibration.

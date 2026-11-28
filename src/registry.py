@@ -204,3 +204,7 @@ replace_planned("obs.model_fisher","observable",("logits_function","input"),"mat
 replace_planned("obs.empirical_gradient_second_moment","observable",("gradient_rows",),"matrix",ng.empirical_gradient_second_moment)
 replace_planned("obs.perturbation_response","observable",("model","input"),"tensor",None,note="DINO view adapter")
 register("obs.jacobian_frobenius","observable",("model","input"),"tensor",ng.jacobian_frobenius2)
+
+from .particle_mixture import ParticleMixture
+replace_planned("inference.particle_filter","inference",("vector",),"posterior",ParticleMixture,note="Fully adapted sequential importance/resampling over partitions")
+replace_planned("cluster.smc","cluster",("vector",),"posterior",ParticleMixture,note="Separate particles runner; no cross-particle semantic ID alignment")

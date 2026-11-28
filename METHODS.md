@@ -62,3 +62,7 @@ Added bounded Student-t BOCPD, adjacent-window MOSUM/KS/kernel/energy/regularize
 ## Neural derivative extension
 
 Added frozen activation/preactivation gradients, gradient-times-activation, input-space Hutchinson Hessian trace and Jacobian Frobenius estimates, single-probe Lanczos spectral moments, integrated gradients and seeded perturbation responses as DINO view sources. Their objective is flip consistency against a detached reference. Generic tiny exact categorical input-coordinate Fisher and empirical gradient second moment are separate helpers. These are not full parameter Fisher/NTK or full-network Hessian matrices. Actual DINO/GPU execution and estimator convergence remain unverified. A separate small CPU PyTorch workflow exercises analytic toy functions; no weights downloaded in that test.
+
+## Particle inference
+
+Fully adapted sequential importance/resampling for the diagonal conjugate DP or Pitman–Yor mixture is now implemented as a separate `particles` path. It maintains finite particles with sufficient statistics, updates weights by predictive likelihood, samples conditional allocations, and systematically resamples below an ESS threshold. Cross-particle component IDs are deliberately not aligned or scored as semantic identities. Memory exhaustion fails rather than truncating the target distribution. This is an approximate posterior over partitions, not exact inference; particle impoverishment remains possible.

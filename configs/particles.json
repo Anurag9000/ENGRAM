@@ -1,0 +1,11 @@
+{
+  "base": "configs/smoke.json",
+  "particle": {
+    "particles": 8,
+    "alpha": 1,
+    "discount": 0.15,
+    "b0": 0.1,
+    "seed": 42,
+    "max_state_bytes": 16777216
+  }
+}

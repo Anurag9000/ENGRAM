@@ -26,3 +26,4 @@ jobs:
       - run: python run.py train --config configs/baseline.json
       - run: python run.py train --config configs/full_covariance.json
       - run: python run.py detect --config configs/detector.json
+      - run: python run.py particles --config configs/particles.json
