@@ -38,3 +38,6 @@ Remaining tasks include additional clustering and representation families, genui
 
 
 Additional structural experiments now support fixed or accepted-residual quantile radii, deterministic reservoir retention, recurrence, and conservative medoid split proposals only when the full assigned history is still in the exemplar bank. This avoids inventing historical support when compressed components cannot be exactly partitioned. Radius and merge/split tests are heuristic, not calibrated equivalence or posterior evidence. Pure Bayesian baselines retain immediate posterior allocations; the representative-based structural branch is separate.
+
+
+Additional native online controls: fixed-K first-K-seeded online K-means and soft diagonal online GMM (regularized weighted moments), complement-coded fuzzy ART, and a decayed-radius microcluster control with optional low-support pruning. The microcluster implementation is not exact DenStream and is registered under its own name. Fixed-K controls are not the unknown-K primary method. 

@@ -114,3 +114,10 @@ for name in ALGORITHMS:
     register("offline."+name,"cluster",("empirical_set",),"partition",mode="offline",
              note="Explicitly transductive offline comparator")
 register("offline.hdbscan","cluster",("empirical_set",),"partition",mode="offline",note="sklearn or optional hdbscan")
+
+from .online_controls import OnlineControl
+for name in OnlineControl.MODES:
+    METHODS.pop("cluster."+name,None)
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",
+             note="Fixed-K control" if name in ("online_kmeans","online_gmm") else "Cold-start dynamic control")
+register("transform.sigmoid","transform",("vector",),"vector",lambda x:1/(1+np.exp(-np.clip(x,-700,700))))
