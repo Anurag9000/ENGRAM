@@ -10,3 +10,5 @@ tensorly
 
 statsmodels
 arch
+
+diptest

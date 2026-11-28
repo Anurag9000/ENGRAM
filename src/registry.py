@@ -489,3 +489,27 @@ for name,kind in (("alpha_beta","vector"),("anderson_darling","scalar_sample"),(
 replace_planned("dist.density_ratio","distance",("empirical_set",)*2,"scalar",dx.density_ratio_pearson,note="Directional in-sample regularized uLSIF Pearson plug-in, not a metric")
 replace_planned("repr.density_ratio","representation",("empirical_set",)*2,"density_ratio_model",dx.density_ratio,note="Standalone nonnegative least-squares ratio fit")
 replace_planned("interaction.conditional_density","interaction",("paired_matrix",)*2,"vector",dx.conditional_density,note="Fixed paired query points and Gaussian product kernels")
+
+from . import remaining_statistics as rs
+for name in ("hartigan_dip","silverman_modality","lyapunov"):
+    replace_planned("stat."+name,"statistic",("scalar_sample",),"scalar",getattr(rs,name),note="Explicit finite statistic; diptest optional; modality grid approximation not calibrated")
+replace_planned("stat.geodesic_dimension","statistic",("empirical_set",),"scalar",rs.geodesic_dimension)
+replace_planned("stat.modularity","interaction",("matrix","scalar_sample"),"scalar",rs.modularity,note="Standalone aligned adjacency/partition")
+register("stat.mdl_gaussian_bic","statistic",("empirical_set",),"scalar",rs.mdl_gaussian,note="Two-part BIC-style Gaussian code length; not universal MDL")
+replace_planned("stat.state_innovation","statistic",("empirical_set",),"empirical_set",rs.state_innovation,note="Prefix fit, suffix residuals; ordered rows only")
+replace_planned("interaction.pwcca","interaction",("paired_matrix",)*2,"scalar",rs.pwcca,note="Directional ridge PWCCA")
+for name,fn in (("cca",rs.cca_distance),("svcca",rs.svcca_distance),("pwcca",rs.pwcca_distance)):
+    replace_planned("dist."+name,"distance",("paired_matrix",)*2,"scalar",fn,note="Requires aligned samples; standalone until pair provenance is available")
+replace_planned("dist.community_distance","distance",("vector","vector"),"scalar",rs.community_distance,note="Variation of information of aligned partitions")
+replace_planned("dist.euler_distance","distance",("persistence",)*2,"scalar",rs.euler_distance,note="Single declared homology degree")
+replace_planned("repr.vmf_density","representation",("empirical_set",),"vector",rs.vmf_density,note="Fixed unit-direction evaluation, rejects Bessel underflow")
+# Exact aliases with identical estimators and domain contracts.
+for new,old in (("stat.transfer_entropy","interaction.transfer_entropy"),
+                ("stat.persistence_landscape","repr.persistence_landscape"),
+                ("stat.persistence_image","repr.persistence_image"),
+                ("interaction.conditional_mmd","dist.conditional_mmd"),
+                ("dist.edit_distance","dist.levenshtein"),
+                ("dist.motif_kernel","dist.graphlet_kernel"),
+                ("repr.copula","repr.empirical_copula")):
+    m=METHODS[old]
+    replace_planned(new,m.family,m.inputs,m.output,m.function,note="Alias of "+old+"; "+m.note)
