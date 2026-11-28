@@ -135,3 +135,7 @@ Counts are method identifiers, not distinct algorithms or evidence of scientific
     python run.py train --config configs/memory_policy.json
 
 The density-grid/shared-density methods are documented streaming variants. Recency-weighted Gaussian allocation is distinct from exact dependent-DP inference.
+
+For a bounded vectorized diagonal Bayesian scoring control:
+
+    python run.py train --config configs/vectorized_dp.json

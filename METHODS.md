@@ -162,3 +162,7 @@ Added `recency_dp_gaussian` with exponentially fading allocation support and opt
 ## Shared-density streaming graph
 
 Added bounded DBSTREAM-inspired microclusters with fading support, Gaussian-neighborhood center steps, shared-coverage edge counts and normalized connectivity of supported nodes. Separate micro and macro prediction modes preserve the distinction between representation cells and discovered groups; macro IDs reuse historical overlap when possible. The original DBSTREAM center separation and cleanup rules are not claimed. Missing edges under numeric capacity are counted, and independent frozen predictions do not mutate the graph. Exact DBSTREAM remains planned.
+
+## Block-vectorized Bayesian scoring
+
+Vector Engram DP-GMM and Pitman–Yor modes can use `score_batch_size > 1` to compute conjugate predictive log densities in bounded component blocks. All components and the new-component prior are still considered. This is a numerical acceleration of the same diagonal NIG model, not approximate indexing or a new statistical inference method. The work-byte cap bounds estimated array shape, not actual allocator peak; roundoff can affect exact ties. Scalar scoring remains the default and equivalence is tested on synthetic scores and allocation trajectories. Real large-K throughput has not yet been benchmarked.

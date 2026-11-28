@@ -4,7 +4,7 @@ import numpy as np
 from scipy.special import logsumexp
 from .statistics import Moments
 from .utils import vector,unit
-from .mixtures import nig_predictive,vmf_predictive
+from .mixtures import nig_predictive,vmf_predictive,nig_predictive_many
 from .memory import select_bank
 
 @dataclass
@@ -25,7 +25,7 @@ class Engram:
                  exemplar_weight=.15, exemplars=5, max_state_bytes=268435456,
                  max_components=None, m0=0., kappa0=1., a0=2., b0=1.,
                  frozen_after=None, discount=.25, allocation="map", seed=42,
-                 memory_policy="central_diverse"):
+                 memory_policy="central_diverse",score_batch_size=1,score_work_bytes=67108864):
         if mode not in self.MODES or penalty<0 or alpha<=0 or kappa<0 or min(kappa0,a0,b0)<=0:
             raise ValueError("Invalid clustering model or prior")
         if not 0<=discount<1 or allocation not in ("map","sample"):
@@ -35,9 +35,10 @@ class Engram:
         if max_components is not None and max_components<1:
             raise ValueError("Invalid component cap")
         if memory_policy not in ("central_diverse","reservoir","boundary","density","kcenter","central"):raise ValueError("Unknown memory policy")
+        if score_batch_size<1 or score_work_bytes<1:raise ValueError("Invalid score work limits")
         self.params=dict(mode=mode,penalty=penalty,alpha=alpha,kappa=kappa,
             exemplar_weight=exemplar_weight,exemplars=exemplars,max_state_bytes=max_state_bytes,
-            max_components=max_components,m0=m0,kappa0=kappa0,a0=a0,b0=b0,frozen_after=frozen_after,discount=discount,allocation=allocation,seed=seed,memory_policy=memory_policy)
+            max_components=max_components,m0=m0,kappa0=kappa0,a0=a0,b0=b0,frozen_after=frozen_after,discount=discount,allocation=allocation,seed=seed,memory_policy=memory_policy,score_batch_size=score_batch_size,score_work_bytes=score_work_bytes)
         self.components=[]
         self.time=0
         self.next_id=0
@@ -73,7 +74,9 @@ class Engram:
         p=self.params
         if not self.components:
             return {"id":None,"new":True,"score":None,"probabilities":None}
-        scores=np.array([self._score(x,c) for c in self.components])
+        if p["mode"] in ("dp_gmm","pitman_yor") and p["score_batch_size"]>1:
+            scores=nig_predictive_many(x,[c.stats for c in self.components],p["m0"],p["kappa0"],p["a0"],p["b0"],p["score_batch_size"],p["score_work_bytes"])
+        else:scores=np.array([self._score(x,c) for c in self.components])
         if p["mode"] in ("dp_gmm","dp_vmf","pitman_yor"):
             discount=p["discount"] if p["mode"]=="pitman_yor" else 0.
             logw=scores+np.log([c.stats.n-discount for c in self.components])

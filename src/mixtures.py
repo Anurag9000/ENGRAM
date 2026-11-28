@@ -42,3 +42,33 @@ def vmf_predictive(x, moments, kappa=20.):
     d=len(x)
     v=kappa*moments.n*moments.mean
     return log_vmf_c(d,kappa)+log_vmf_c(d,np.linalg.norm(v))-log_vmf_c(d,np.linalg.norm(v+kappa*x))
+
+
+def nig_predictive_many(x,moments,m0=0.,kappa0=1.,a0=2.,b0=1.,batch_size=64,max_work_bytes=67108864):
+    """Exact diagonal NIG predictive, vectorized over bounded component blocks.
+
+    Temporary allocation estimate uses a conservative per-coordinate multiplier;
+    it is not a process peak-memory guarantee. Outputs match scalar Student-t
+    log-density up to floating-point reduction differences.
+    """
+    x=np.asarray(x,float)
+    if x.ndim!=1 or not len(x) or not np.isfinite(x).all() or min(kappa0,a0,b0)<=0 or batch_size<1:
+        raise ValueError("Invalid vectorized predictive inputs")
+    # Bound working shape before stacking means/scatters; one block may still
+    # have implementation-dependent NumPy/SciPy allocator overhead.
+    per=8*len(x)*20
+    if max_work_bytes<per:raise MemoryError("Predictive work budget below one component")
+    block=min(batch_size,max_work_bytes//per)
+    result=np.empty(len(moments),float)
+    for i in range(0,len(moments),block):
+        group=moments[i:i+block]
+        n=np.array([s.n for s in group],float)[:,None]
+        mu=np.stack([s.mean for s in group]);M2=np.stack([s.m2 for s in group])
+        k=kappa0+n;m=(kappa0*m0+n*mu)/k
+        a=a0+n/2;b=b0+M2/2+kappa0*n*(mu-m0)**2/(2*k)
+        scale2=b*(k+1)/(a*k);df=2*a
+        z=(x-m)**2/(scale2*df)
+        ll=gammaln((df+1)/2)-gammaln(df/2)-.5*(np.log(df*np.pi)+np.log(scale2))-.5*(df+1)*np.log1p(z)
+        result[i:i+len(group)]=ll.sum(1)
+    if not np.isfinite(result).all():raise FloatingPointError("Nonfinite predictive scores")
+    return result

@@ -392,3 +392,6 @@ for id,policy in (("kcenter_coreset","kcenter"),("density_sampling","density"),(
 from .shared_density import SharedDensity
 for name in SharedDensity.MODES:
     register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="DBSTREAM-inspired shared-coverage density graph, explicitly bounded variant")
+
+from .mixtures import nig_predictive_many
+register("inference.nig_predictive_blocked","inference",("vector","component_moments"),"log_likelihoods",nig_predictive_many,note="Exact model, bounded block vectorization; no candidate pruning")
