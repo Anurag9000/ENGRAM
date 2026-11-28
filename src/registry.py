@@ -736,3 +736,9 @@ replace_planned("obs.attribution","observable",("scalar_function","input"),"tens
 _optional("torch","obs.attribution")
 from .temporal_models import PredictableBettingE
 replace_planned("temporal.e_process","temporal",("scalar_stream",),"log_evidence",PredictableBettingE,note="Predictable two-sided bounded-mean betting martingale")
+
+from .advanced_cluster_controls import ALGORITHMS as ADVANCED_CLUSTER
+for name,fn in ADVANCED_CLUSTER.items():
+    register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Bounded offline control; see METHODS.md for geometry and assumptions")
+for name in ("bayesian_hierarchy","distribution_barycenters"):
+    replace_planned("cluster."+name,"cluster",("empirical_set",),"partition",ADVANCED_CLUSTER[name],note="Offline scoped model; not causal streaming")

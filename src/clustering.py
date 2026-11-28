@@ -14,6 +14,8 @@ def offline(name,x,**params):
     if name in ("robust_lrr","hypergraph_clustering"):
         from . import grid_subspace
         return getattr(grid_subspace,name)(x,**params)
+    from .advanced_cluster_controls import ALGORITHMS as ADVANCED
+    if name in ADVANCED:return ADVANCED[name](x,**params)
     from .graph_blocks import ALGORITHMS as BLOCKS
     if name in BLOCKS:return BLOCKS[name](x,**params)
     from .manifold_controls import ALGORITHMS as MANIFOLD
