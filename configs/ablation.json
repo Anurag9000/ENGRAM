@@ -1,0 +1,12 @@
+{
+  "base": "configs/multiview.json",
+  "grid": {
+    "cluster.birth_support": [
+      1,
+      2,
+      3,
+      5
+    ]
+  },
+  "max_trials": 4
+}

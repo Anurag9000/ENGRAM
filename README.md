@@ -21,3 +21,20 @@ Synthetic runs are offline-network-free. For CIFAR, explicitly configure dataset
 The online vector runner supports DP-means, prototype/exemplar hybrid, diagonal NIG collapsed DP-GMM (greedy MAP) and fixed-concentration directional DP-vMF (uniform prior on direction). It logs pre-update predictions, capacity rejection, checkpoint state and separate development metrics. Calibration maps many components to one label using a disjoint split. Official test is deliberately not evaluated by this initial runner.
 
 See METHODS.md for status and outstanding work. The broad research design is not equivalent to implemented coverage. Tests are included; no full CIFAR or publication experiment has been executed. Dependencies in requirements-extra.txt are optional.
+
+
+## Multi-view experiments and final evaluation
+
+    python run.py train --config configs/multiview.json
+    python run.py ablate --config configs/ablation.json --dry-run
+
+For CIFAR use configs/cifar10.json or configs/cifar10_multiview.json as templates. Replace the revision placeholder with a verified immutable DINOv2 git SHA, provision datasets, explicitly permit weight download, and review parameters before running. These configurations are not claimed to be validated defaults.
+
+    python run.py extract --config configs/cifar10.json --split stream
+    python run.py train --config configs/cifar10.json
+    python run.py calibrate --run runs/<study>/<id>
+    python run.py evaluate --run runs/<study>/<id> --split development
+    python run.py lock --run runs/<study>/<id>
+    python run.py evaluate --run runs/<study>/<id> --split test
+
+Only lock after choosing the final configuration independently of the official test. Do not use final test results to select new hyperparameters. Readout calibration is supervised; clustering updates are not. CPU CI does not exercise DINO weights or CIFAR downloads.

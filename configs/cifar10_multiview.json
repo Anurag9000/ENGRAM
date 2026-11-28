@@ -1,0 +1,87 @@
+{
+  "name": "cifar10_multiview",
+  "seed": 42,
+  "device": "cuda",
+  "data": {
+    "dataset": "cifar10",
+    "root": "data",
+    "download": false,
+    "partition_seed": 42,
+    "stream_n": 40000,
+    "development_n": 5000,
+    "calibration_n": 5000
+  },
+  "stream": {
+    "kind": "recurrence",
+    "checkpoint_every": 1000
+  },
+  "model": {
+    "id": "dinov2_vitb14_reg",
+    "repo": "facebookresearch/dinov2",
+    "revision": "REPLACE_WITH_PINNED_GIT_SHA",
+    "allow_download": false
+  },
+  "transforms": [],
+  "views": [
+    {
+      "id": "embedding",
+      "expression": {
+        "source": "embedding"
+      },
+      "distance": "dist.cosine",
+      "weight": 1,
+      "scale": 1
+    },
+    {
+      "id": "patch_covariance",
+      "expression": {
+        "op": "shrink_covariance",
+        "input": {
+          "op": "row_projection",
+          "params": {
+            "dimension": 16,
+            "seed": 42
+          },
+          "input": {
+            "source": "patch_tokens"
+          }
+        }
+      },
+      "distance": "dist.bures2",
+      "weight": 0.2,
+      "scale": 1
+    },
+    {
+      "id": "aux_gradient",
+      "expression": {
+        "op": "transform.unit",
+        "input": {
+          "source": "parameter_gradient",
+          "parameters": [
+            "blocks.11.mlp.fc2.weight"
+          ],
+          "sketch": 256,
+          "seed": 42
+        }
+      },
+      "distance": "dist.cosine",
+      "weight": 0.2,
+      "scale": 1
+    }
+  ],
+  "cluster": {
+    "mode": "view_medoid",
+    "penalty": 0.4,
+    "exemplars": 3,
+    "birth_support": 2,
+    "max_state_bytes": 268435456
+  },
+  "eval": {
+    "soft": false
+  },
+  "cache": {
+    "enabled": true,
+    "root": "cache"
+  },
+  "output": "runs"
+}

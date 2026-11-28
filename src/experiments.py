@@ -23,11 +23,13 @@ DEFAULT={"name":"smoke","seed":42,"device":"cpu",
 
 def validate(cfg):
     required={"name","seed","data","stream","model","transforms","cluster"}
-    allowed=required|{"device","eval","output","views"}
+    allowed=required|{"device","eval","output","views","cache"}
     if required-set(cfg) or set(cfg)-allowed: raise ValueError("Missing or unknown top-level fields")
     if cfg["data"]["dataset"] not in ("synthetic","cifar10","cifar100"): raise ValueError("Dataset")
     if cfg["stream"]["kind"] not in ("iid","class_blocks","recurrence","emergence_overlap"): raise ValueError("Stream kind")
     if cfg["stream"]["checkpoint_every"]<1: raise ValueError("Checkpoint interval")
+    if cfg.get("cache",{}).get("enabled",False) and cfg["model"]["id"]!="identity" and not cfg["model"].get("revision"):
+        raise ValueError("Pinned model revision required for caching")
     if cfg["model"]["id"] not in ("identity","dinov2_vitb14_reg"): raise ValueError("Model")
     if cfg["data"]["dataset"]!="synthetic" and cfg["model"]["id"]!="dinov2_vitb14_reg":
         raise ValueError("Images need a supported encoder")
@@ -75,13 +77,39 @@ def feature_fn(cfg):
         def extract(x): return encoder.extract(np.asarray(x)[None])[0]
         identity=encoder.weight_hash
     if cfg.get("views"):
-        return ViewExtractor(encoder,cfg["views"]).extract,identity
+        fn=ViewExtractor(encoder,cfg["views"]).extract
+        return cached_feature_fn(cfg,fn,identity,True),identity
     def transform(x):
         z=extract(x)
         for step in cfg["transforms"]:
             z=resolve(step["id"],"transform").function(z,**step.get("params",{}))
         return np.asarray(z,dtype=float)
-    return transform,identity
+    return cached_feature_fn(cfg,transform,identity,False),identity
+
+def cached_feature_fn(cfg,fn,identity,multi):
+    if not cfg.get("cache",{}).get("enabled",False): return fn
+    import hashlib,os
+    code_root=Path(__file__).parent
+    h=hashlib.sha256()
+    for p in sorted(code_root.glob("*.py")):
+        h.update(p.name.encode());h.update(p.read_bytes())
+    key=fingerprint({"model":cfg["model"],"weights":identity,"transforms":cfg["transforms"],
+                     "views":cfg.get("views"),"code":h.hexdigest()})
+    root=Path(cfg["cache"].get("root","cache"))/key
+    root.mkdir(parents=True,exist_ok=True)
+    def get(x):
+        path=root/(array_hash(x)+".npz")
+        if path.exists():
+            with np.load(path,allow_pickle=False) as f:
+                parts=tuple(f[k] for k in sorted(f.files,key=lambda k:int(k[4:])))
+            return parts if multi else parts[0]
+        value=fn(x)
+        parts=value if multi else (value,)
+        tmp=path.with_name(path.name+".%d.tmp"%os.getpid())
+        with tmp.open("wb") as stream: np.savez(stream,*parts)
+        os.replace(tmp,path)
+        return value
+    return get
 
 def manifest(cfg,x,splits,model_hash):
     return {"config_hash":fingerprint(cfg),"data_hash":array_hash(x),
@@ -98,6 +126,7 @@ def run(cfg,resume=None):
     root=Path(resume) if resume else Path(cfg.get("output","runs"))/cfg["name"]/fingerprint(cfg)[:16]
     root.mkdir(parents=True,exist_ok=True)
     if resume:
+        if (root/"final_lock.json").exists(): raise ValueError("Locked final run cannot resume")
         old=json.loads((root/"manifest.json").read_text())
         for key in ("config_hash","data_hash","split_hashes","model_hash"):
             if old[key]!=mf[key]: raise ValueError("Resume fingerprint mismatch: "+key)

@@ -6,6 +6,7 @@ from src.experiments import DEFAULT,validate,prepare,run
 from src.search import grid
 from src.results import report
 from src.utils import array_hash
+from src.operations import extract_cache,calibrate,evaluate,lock
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -14,9 +15,14 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
     p=sub.add_parser("list"); p.add_argument("--family")
-    for cmd in ("validate","prepare","train"):
+    for cmd in ("validate","prepare","train","extract"):
         p=sub.add_parser(cmd); p.add_argument("--config"); p.add_argument("--seed",type=int)
         p.add_argument("--device"); p.add_argument("--out"); p.add_argument("--dry-run",action="store_true")
+        if cmd=="extract": p.add_argument("--split",default="stream",choices=["stream","development","calibration"])
+    p=sub.add_parser("calibrate"); p.add_argument("--run",required=True); p.add_argument("--beta",type=float,default=0.)
+    p=sub.add_parser("evaluate"); p.add_argument("--run",required=True); p.add_argument("--split",default="development",choices=["development","calibration","test"])
+    p=sub.add_parser("lock"); p.add_argument("--run",required=True)
+    p=sub.add_parser("ablate"); p.add_argument("--config",required=True); p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("sweep"); p.add_argument("--config",required=True); p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("resume"); p.add_argument("--run",required=True)
     p=sub.add_parser("report"); p.add_argument("--group",default="runs")
@@ -26,11 +32,15 @@ def main():
     elif a.command=="test":
         result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover("tests"))
         return 0 if result.wasSuccessful() else 1
+    elif a.command=="calibrate": print(json.dumps(calibrate(a.run,a.beta),indent=2))
+    elif a.command=="evaluate": print(json.dumps(evaluate(a.run,a.split),indent=2))
+    elif a.command=="lock": print(json.dumps(lock(a.run),indent=2))
     elif a.command=="report": print(json.dumps(report(a.group),indent=2))
     elif a.command=="resume":
         root,summary=run(config(Path(a.run)/"config.json"),resume=a.run); print(root,summary)
-    elif a.command=="sweep":
+    elif a.command in ("sweep","ablate"):
         spec=config(a.config); base=config(spec["base"])
+        if a.command=="ablate" and len(spec["grid"])!=1: raise ValueError("Ablation requires exactly one varied field")
         for cfg in grid(base,spec["grid"],spec["max_trials"]):
             try:
                 validate(cfg)
@@ -44,6 +54,7 @@ def main():
             if v is not None: cfg["output" if key=="out" else key]=v
         validate(cfg)
         if a.command=="validate" or a.dry_run: print(json.dumps(cfg,indent=2))
+        elif a.command=="extract": print(json.dumps(extract_cache(cfg,a.split),indent=2))
         elif a.command=="prepare":
             x,_,_,_,splits=prepare(cfg)
             print(json.dumps({"data_hash":array_hash(x),"splits":{k:{"n":len(v),"hash":array_hash(v)} for k,v in splits.items()}},indent=2))
