@@ -1,0 +1,41 @@
+{
+  "name": "spectral_online",
+  "seed": 42,
+  "device": "cpu",
+  "data": {
+    "dataset": "synthetic",
+    "n": 600,
+    "d": 8,
+    "classes": 5,
+    "partition_seed": 11,
+    "stream_n": 400,
+    "development_n": 100,
+    "calibration_n": 100
+  },
+  "stream": {
+    "kind": "emergence_overlap",
+    "checkpoint_every": 100
+  },
+  "model": {
+    "id": "identity"
+  },
+  "transforms": [
+    {
+      "id": "transform.identity",
+      "params": {}
+    }
+  ],
+  "cluster": {
+    "mode": "spectral_online",
+    "window_size": 64,
+    "radius": 0.5,
+    "sigma": 0.3,
+    "k": 5,
+    "maintenance": 10,
+    "subspace_iterations": 8
+  },
+  "eval": {
+    "soft": false
+  },
+  "output": "runs"
+}

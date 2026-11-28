@@ -84,3 +84,6 @@ jobs:
       - run: python run.py train --config configs/online_hierarchy.json
       - run: python run.py train --config configs/streaming_variational.json
       - run: python run.py train --config configs/truncation_free_variational.json
+      - run: python run.py train --config configs/incremental_community.json
+      - run: python run.py train --config configs/spectral_online.json
+      - run: python run.py train --config configs/optics_stream.json

@@ -206,3 +206,9 @@ These are coordinate-optimized streaming variational controls, the latter using 
     python run.py offline --config configs/temporal_slice_smoke.json --algorithm infinite_hsmm --params '{"sweeps":2,"alpha":8,"gamma":0.3,"duration_max":4}'
 
 These sample ordered offline paths using retrospective slice expansion and fail on resource-cap exhaustion.
+
+    python run.py train --config configs/incremental_community.json
+    python run.py train --config configs/spectral_online.json
+    python run.py train --config configs/optics_stream.json
+
+These use finite rolling graph state and explicit incremental update/maintenance contracts.

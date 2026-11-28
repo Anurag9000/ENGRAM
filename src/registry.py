@@ -822,3 +822,11 @@ for name in ("hdp_hmm","sticky_hdp_hmm","infinite_hsmm"):
     register("offline."+name,"cluster",("empirical_set",),"partition",getattr(beam,name),mode="offline")
 register("inference.temporal_beam","inference",("empirical_set",),"posterior_path",beam.slice_temporal,
          note="Offline slice-augmented posterior path draws; not a convergence certificate")
+
+from .evolving_graph import EvolvingGraph
+from .stream_optics import StreamingOPTICS
+for cls in (EvolvingGraph,StreamingOPTICS):
+    for name in cls.MODES:
+        METHODS.pop("cluster."+name,None)
+        register("cluster."+name,"cluster",("vector",),"assignment",mode="online",
+                 note="Incremental bounded graph/core state; explicit community, spectral or OPTICS policy")
