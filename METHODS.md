@@ -90,3 +90,7 @@ Pinned upstream DINOv2 commit `7764ea0f912e53c92e82eb78a2a1631e92725fc8` (verifi
 ## Extended conditional and distribution signatures
 
 Added conditional discrete entropy, continuous kNN conditional MI, discrete transfer entropy, lagged MI, conditional covariance/quantiles, cross-cumulants, co-moments, SVCCA, robust/sparse covariance, extreme-value fits, local density/hubness, PACF, DFA, cross-spectrum and other statistics. Added fixed-grid density/CDF/quantile/transform signatures and RFF kernel means, additional probability and distribution divergences. Multi-input operations require aligned observations; row-paired distances remain standalone unless alignment is explicitly represented. No universal validity for temporal statistics on unordered token rows. GEV/GPD and kNN estimators require sufficient support; KDE grids and transform parameters are configured, not learned on future data.
+
+## Competitive and spectral controls
+
+Added causal fixed-K spherical means, stochastic L1 medians, bounded reservoir L1 medoids, and growing neural gas with aged edges, accumulated errors, insertion and resource limits. The medoid and median variants are sequential approximations, not exact batch optima. Added offline RBF kernel K-means, normalized/ratio cuts, Markov clustering, NMF/dictionary/Isomap clustering and optional Leiden. Dense affinity algorithms use sample caps; offline controls do not qualify as continual discovery.

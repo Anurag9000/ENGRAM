@@ -13,6 +13,8 @@ def offline(name,x,**params):
     }
     from .baselines import ALGORITHMS
     if name in ALGORITHMS: return ALGORITHMS[name](x,**params)
+    from .extra_baselines import ALGORITHMS as EXTRA
+    if name in EXTRA:return EXTRA[name](x,**params)
     if name=="hdbscan":
         try:
             from sklearn.cluster import HDBSCAN

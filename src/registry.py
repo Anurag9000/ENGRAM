@@ -273,3 +273,13 @@ for name in ("betti_distance","landscape_distance"):
 for name in ("ecdf","survival_function","quantile_function","kde","gaussian_density","student_density","characteristic_function","laplace_transform","mgf"):
     replace_planned("repr."+name,"representation",("scalar_sample",),"vector",getattr(ds,name))
 replace_planned("repr.kernel_mean_embedding","representation",("empirical_set",),"vector",ds.kernel_mean_embedding)
+
+from .competitive import Competitive
+for name in Competitive.MODES:
+    METHODS.pop("cluster."+name,None)
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",
+             note="GNG resource cap" if name=="growing_neural_gas" else "Fixed-K sequential control")
+from .extra_baselines import ALGORITHMS as EXTRA
+for name in EXTRA:
+    METHODS.pop("cluster."+name,None)
+    register("offline."+name,"cluster",("empirical_set",),"partition",mode="offline",note="Transductive comparator")

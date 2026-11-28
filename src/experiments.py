@@ -9,6 +9,7 @@ from .view_engrams import ViewEngram
 from .online_controls import OnlineControl
 from .bayesian_full import FullDP
 from .stream_density import DensityStream
+from .competitive import Competitive
 from .views import ViewExtractor,validate_views
 from .registry import resolve
 from .utils import atomic_json,fingerprint,array_hash,seed_all,environment
@@ -58,6 +59,7 @@ def validate(cfg):
         if cfg["cluster"]["mode"] in OnlineControl.MODES: OnlineControl(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in FullDP.MODES: FullDP(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in DensityStream.MODES: DensityStream(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in Competitive.MODES: Competitive(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -66,6 +68,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in OnlineControl.MODES: return OnlineControl(**cfg["cluster"])
     if cfg["cluster"]["mode"] in FullDP.MODES: return FullDP(**cfg["cluster"])
     if cfg["cluster"]["mode"] in DensityStream.MODES: return DensityStream(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in Competitive.MODES: return Competitive(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -74,6 +77,7 @@ def restore_learner(state):
     if mode in OnlineControl.MODES: return OnlineControl.restore(state)
     if mode in FullDP.MODES: return FullDP.restore(state)
     if mode in DensityStream.MODES: return DensityStream.restore(state)
+    if mode in Competitive.MODES:return Competitive.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):
