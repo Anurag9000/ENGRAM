@@ -3,7 +3,7 @@
 The sample dimension is never treated as a token dimension. DINO extraction
 handles one image at a time for state-dependent or gradient-based views.
 """
-from dataclasses import dataclass
+from dataclasses import replace
 import inspect
 import numpy as np
 from .registry import resolve
@@ -13,12 +13,7 @@ from .statistics import covariance,gram
 from .extended_statistics import describe
 from .interactions import cross_covariance
 
-@dataclass(frozen=True)
-class Observation:
-    value: np.ndarray
-    kind: str
-    axes: tuple
-    alignment: str = ""
+from .observation_contract import Observation,axis_names
 
 def finite(value):
     a=np.asarray(value,dtype=np.float64)
@@ -156,15 +151,31 @@ class ViewExtractor:
         self.model_kind=model_kind or ("identity" if encoder is None else "dinov2_vitb14_reg")
         self.views=validate_views(views,self.model_kind)
 
+    def extract_observations(self,x,indices=None,sample_ids=(),time_range=None):
+        ids=set(range(len(self.views))) if indices is None else set(indices)
+        if not ids or any(not isinstance(i,int) or not 0<=i<len(self.views) for i in ids):raise ValueError("Invalid selected view indices")
+        sample_ids=tuple(sample_ids)
+        if self.model_kind=="window" and sample_ids and len(sample_ids)!=len(x):raise ValueError("Window sample IDs mismatch")
+        if self.model_kind!="window" and len(sample_ids)>1:raise ValueError("Pointwise extractor accepts one sample ID")
+        cache={};out=[]
+        for i,v in enumerate(self.views):
+            if i not in ids:out.append(None);continue
+            o=self.eval(v["expression"],x,cache)
+            row_ids=()
+            if o.alignment=="window_samples" and sample_ids and len(o.value)==len(sample_ids):row_ids=sample_ids
+            elif o.alignment and len(sample_ids)==1:row_ids=tuple((sample_ids[0],j) for j in range(len(o.value)))
+            out.append(replace(o,sample_ids=sample_ids,time_range=time_range,model_id=self.model_kind,
+                fit_scope="current_observation",row_ids=row_ids,
+                metadata={"view_id":v["id"],"expression":v["expression"],
+                          "weight_hash":getattr(self.encoder,"weight_hash",None),
+                          "source_encoder_scope":"independent_frozen" if self.encoder is not None else "stateless"}))
+        return tuple(out)
+
     def extract(self,x):
-        cache={}
-        return tuple(self.eval(v["expression"],x,cache).value for v in self.views)
+        return tuple(o.value for o in self.extract_observations(x))
 
     def extract_subset(self,x,indices):
-        ids=set(indices)
-        if not ids or any(not isinstance(i,int) or not 0<=i<len(self.views) for i in ids):raise ValueError("Invalid selected view indices")
-        cache={}
-        return tuple(self.eval(v["expression"],x,cache).value if i in ids else None for i,v in enumerate(self.views))
+        return tuple(o.value if o is not None else None for o in self.extract_observations(x,indices))
 
     def source(self,s,x,cache):
         import json
@@ -186,8 +197,7 @@ class ViewExtractor:
         else:
             value,align=self.encoder.probe(x,s)
         a=finite(value)
-        axes=("feature",) if a.ndim==1 else ("row","feature")
-        out=Observation(a,kind,axes,align)
+        out=Observation(a,kind,axis_names(kind,a,align),align)
         cache[key]=out
         return out
 
@@ -217,8 +227,8 @@ class ViewExtractor:
                 out=m.function(*a,**p)
             out=np.atleast_1d(out)
             kind=output_kind(s,self.model_kind)
-            return Observation(finite(out),kind,("feature",) if out.ndim==1 else ("row","feature"),
-                               items[0].alignment if op=="joint_tokens" else "")
+            align=items[0].alignment if op=="joint_tokens" else ""
+            return Observation(finite(out),kind,axis_names(kind,out,align),align)
         item=self.eval(s["input"],x,cache); a=item.value; align=""
         if op=="flatten": out=a.ravel()
         elif op=="mean": out=a.mean(axis=0)
@@ -265,5 +275,5 @@ class ViewExtractor:
             out=m.function(a,**p)
         kind=output_kind(s,self.model_kind)
         value=finite(np.atleast_1d(out))
-        axes=tuple("axis_"+str(i) for i in range(value.ndim)) if kind=="tensor" else ("feature",) if value.ndim==1 else ("row","feature")
-        return Observation(value,kind,axes,align)
+        normalization="l2" if op=="transform.unit" else "probability_mass" if op=="histogram" else None
+        return Observation(value,kind,axis_names(kind,value,align),align,normalization=normalization)

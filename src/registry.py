@@ -1,5 +1,5 @@
 """Compact registry with explicit object kinds and implementation coverage."""
-from dataclasses import dataclass
+from dataclasses import dataclass,field
 from . import divergences as d,statistics as s,representations as r,interactions as i
 from .utils import unit
 import numpy as np
@@ -14,11 +14,12 @@ class Method:
     status:str="implemented_unverified"
     mode:str="stateless"
     note:str=""
+    contract:dict=field(default_factory=dict)
 
 METHODS={}
-def register(id,family,inputs,output,function=None,status="implemented_unverified",mode="stateless",note=""):
+def register(id,family,inputs,output,function=None,status="implemented_unverified",mode="stateless",note="",contract=None):
     if id in METHODS: raise ValueError("Duplicate method")
-    METHODS[id]=Method(id,family,tuple(inputs),output,function,status,mode,note)
+    METHODS[id]=Method(id,family,tuple(inputs),output,function,status,mode,note,contract or {})
 
 for name,fn in [("l2",d.l2),("l2sq",d.l2sq),("l1",d.l1),("cosine",d.cosine),("angular",d.angular)]:
     register("dist."+name,"distance",("vector","vector"),"scalar",fn)
@@ -69,7 +70,7 @@ def rows(family=None):
     return [{"id":m.id,"family":m.family,"inputs":m.inputs,"output":m.output,
              "status":m.status,"mode":m.mode,"note":m.note,
              "callable":m.function is not None,"availability":availability(m.id),
-             "optional_modules":OPTIONAL_MODULES.get(m.id,[])}
+             "optional_modules":OPTIONAL_MODULES.get(m.id,[]),"contract":method_contract(m)}
             for m in METHODS.values() if not family or m.family==family]
 
 # Extended standalone numerical methods; registration is not evidence of validation.
@@ -837,3 +838,24 @@ register("cluster.clustree","cluster",("vector",),"assignment",mode="online",not
 
 METHODS.pop("cluster.adaptive_view_selection",None)
 register("cluster.adaptive_view_selection","cluster",("multiview",),"assignment",mode="online",note="Anchor-based causal cost-budgeted acquisition, periodic exploration, masked per-view representative banks; runner skips unselected training expressions.")
+
+def method_contract(m):
+    """Explicit unknown fields remain null; mode is not a fidelity certificate."""
+    info={"observation_unit":None,"required_axes":None,"minimum_support":None,
+          "label_requirement":None,"fit_scope":None,"symmetry":None,"metric":None,
+          "psd_kernel":None,"estimator":None,"cost_tier":None,"provenance":None,
+          "paired_required":True if "paired_matrix" in m.inputs else None,
+          "probability_input_required":True if "probability" in m.inputs else None,
+          "streaming_mode":m.mode}
+    if m.mode=="online":info["fit_scope"]="past_only"
+    elif m.mode=="offline":info["fit_scope"]="offline"
+    if m.id in ("dist.l1","dist.l2","dist.angular","dist.l2sq","dist.cosine"):
+        info.update(observation_unit="object_pair",required_axes=["feature"],minimum_support=1,
+                    label_requirement="none",fit_scope="stateless",symmetry=True,
+                    metric=m.id in ("dist.l1","dist.l2","dist.angular"),estimator="exact_formula",
+                    cost_tier="linear_feature_dimension",provenance="src/divergences.py")
+    if m.id in ("cluster.dp_means","cluster.hybrid","cluster.dp_gmm","cluster.dp_vmf"):
+        info.update(observation_unit="sample",required_axes=["feature"],minimum_support=1,
+                    label_requirement="none",fit_scope="past_only",provenance="src/engrams.py")
+    info.update(m.contract)
+    return info

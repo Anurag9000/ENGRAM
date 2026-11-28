@@ -30,24 +30,26 @@ def run_regime(spec):
     atomic_json(root/"config.json",spec)
     atomic_json(root/"manifest.json",manifest(cfg,x,splits,model_hash))
     atomic_json(root/"status.json",{"state":"running"})
-    window=deque(maxlen=length); events=[]; start=time.perf_counter()
+    window=deque(maxlen=length);window_ids=deque(maxlen=length); events=[]; start=time.perf_counter()
     budget=spec.get("max_total_state_bytes",536870912)
     try:
         for t,idx in enumerate(splits["stream"]):
             z=np.asarray(feature(x[idx]),float)
             if z.ndim!=1: raise ValueError("Expected pointwise vector")
-            window.append(z.copy())
+            window.append(z.copy());window_ids.append(int(idx))
             bytes_window=sum(a.nbytes for a in window)
             if bytes_window+learner.params["max_state_bytes"]>budget:
                 raise MemoryError("Window plus reserved learner budget exceeds total cap")
             if len(window)<length or (t+1-length)%stride: continue
-            view=extractor.extract(np.stack(window))
+            typed=extractor.extract_observations(np.stack(window),sample_ids=tuple(window_ids),time_range=(t-length+1,t))
+            view=tuple(o.value for o in typed)
             a=learner.predict(view)
             event=learner.observe(view,a)
             events.append({"end_t":t,"start_t":t-length+1,"window_id":len(events),
                 "prediction":a["id"],"score":a["score"],"new":a["new"],
                 "event":event["kind"],"assigned":event["id"],"components":len(learner.components),
-                "state_bytes_estimate":learner.nbytes()+bytes_window})
+                "state_bytes_estimate":learner.nbytes()+bytes_window,
+                "view_provenance":[o.provenance() for o in typed]})
         atomic_json(root/"checkpoint.json",{"learner":learner.snapshot(),"window":[a.tolist() for a in window]})
         with (root/"events.jsonl").open("w") as f:
             for e in events: f.write(json.dumps(e,allow_nan=False)+"\n")

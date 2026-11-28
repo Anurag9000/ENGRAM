@@ -249,8 +249,14 @@ def feature_fn(cfg):
         if cfg["cluster"]["mode"]=="adaptive_view_selection":
             def fn(x):return extractor.extract(x)
             fn.subset=extractor.extract_subset
+            fn.observations=extractor.extract_observations
             return fn,identity
-        return cached_feature_fn(cfg,extractor.extract,identity,True),identity
+        fn=cached_feature_fn(cfg,extractor.extract,identity,True)
+        if not cfg.get("cache",{}).get("enabled",False):
+            # Bound methods cannot receive attributes; wrap the uncached callable.
+            def fn(x):return extractor.extract(x)
+            fn.observations=extractor.extract_observations
+        return fn,identity
     def apply(z):
         for step in cfg["transforms"]:
             z=resolve(step["id"],"transform").function(z,**step.get("params",{}))
@@ -365,7 +371,12 @@ def run(cfg,resume=None,stop_after=None):
     try:
         for t,idx in enumerate(splits["stream"][start:end],start):
             ts=time.perf_counter()
-            z=(transform.subset(x[idx],learner.selected_indices()) if isinstance(learner,AdaptiveViewEngram) else transform(x[idx]))
+            typed=None
+            if hasattr(transform,"observations"):
+                ids=learner.selected_indices() if isinstance(learner,AdaptiveViewEngram) else None
+                typed=transform.observations(x[idx],ids,(int(idx),),(t,t))
+                z=tuple(o.value if o is not None else None for o in typed)
+            else:z=transform(x[idx])
             prediction=learner.predict(z)
             event=learner.observe(z,prediction)
             events.append({"t":t,"sample_id":int(idx),"prediction":prediction["id"],"new":prediction["new"],
@@ -373,6 +384,8 @@ def run(cfg,resume=None,stop_after=None):
                 "components":len(learner.components),"state_bytes_estimate":learner.nbytes(),
                 "structural_detail":json.dumps({k:v for k,v in event.items() if k not in ("kind","id")},allow_nan=False),
                 "latency_s":time.perf_counter()-ts})
+            if cfg.get("eval",{}).get("view_provenance",False):
+                events[-1]["view_provenance"]=json.dumps([o.provenance() if o is not None else None for o in typed],allow_nan=False) if typed is not None else None
             if probes is not None: seen.add(int(y[idx]))
             if (t+1)%cfg["stream"]["checkpoint_every"]==0 or t+1==len(splits["stream"]):
                 if probes is not None:
