@@ -513,3 +513,12 @@ for new,old in (("stat.transfer_entropy","interaction.transfer_entropy"),
                 ("repr.copula","repr.empirical_copula")):
     m=METHODS[old]
     replace_planned(new,m.family,m.inputs,m.output,m.function,note="Alias of "+old+"; "+m.note)
+
+from . import manifold_controls as mc
+for name,fn in mc.ALGORITHMS.items():
+    METHODS.pop("cluster."+name,None)
+    register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Bounded transductive manifold/subspace comparator")
+register("offline.ridge_subspace","cluster",("empirical_set",),"partition",mc.low_rank_subspace,mode="offline",note="Ridge shape representation, not robust LRR")
+for name,fn in (("diffusion_map",mc.diffusion_map),("isomap",mc.isomap_embedding),("umap",mc.umap_embedding)):
+    replace_planned("repr."+name,"representation",("empirical_set",),"empirical_set",fn,note="Fit on supplied rows only; offline or local window, no cross-window coordinate alignment")
+replace_planned("cluster.subclu","cluster",("empirical_set",),"subspace_catalog",mc.subclu,note="Bounded overlapping subspace enumeration; separate catalog, not a partition")

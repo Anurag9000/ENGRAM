@@ -142,7 +142,8 @@ def euler_distance(a,b,grid,dimension=0):
 def vmf_density(x,direction,kappa=1.):
     """Normalized density at a batch of unit directions, using stable normalizer."""
     from scipy.special import ive,gammaln
-    x=matrix(x);mu=vector(direction);d=len(mu)
+    x=np.asarray(x,float);mu=vector(direction);d=len(mu)
+    if x.ndim!=2 or not len(x) or not np.isfinite(x).all():raise ValueError("Finite unit-direction rows required")
     if d<2 or x.shape[1]!=d or kappa<0 or not np.allclose(np.linalg.norm(x,axis=1),1.) or not np.isclose(np.linalg.norm(mu),1.):raise ValueError("Unit directions required")
     if kappa==0:logc=gammaln(d/2)-np.log(2)-d/2*np.log(np.pi)
     else:

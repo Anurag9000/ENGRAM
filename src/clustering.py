@@ -11,6 +11,11 @@ def offline(name,x,**params):
         "gmm":mixture.GaussianMixture,
         "bayesian_gmm":mixture.BayesianGaussianMixture,
     }
+    from .manifold_controls import ALGORITHMS as MANIFOLD
+    if name in MANIFOLD:return MANIFOLD[name](x,**params)
+    if name=="ridge_subspace":
+        from .manifold_controls import low_rank_subspace
+        return low_rank_subspace(x,**params)
     from .hierarchy_baselines import ALGORITHMS as HIERARCHY
     if name in HIERARCHY:return HIERARCHY[name](x,**params)
     from .baselines import ALGORITHMS
