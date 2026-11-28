@@ -230,3 +230,8 @@ replace_planned("stat.betti","statistic",("persistence",),"vector",gt.betti)
 replace_planned("stat.persistence_entropy","statistic",("persistence",),"scalar",gt.persistence_entropy)
 for name in ("persistence_landscape","persistence_image"):
     replace_planned("repr."+name,"representation",("persistence",),"vector",getattr(gt,name))
+
+from .stream_density import DensityStream
+for name in DensityStream.MODES:
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",
+        note="Cold-start DenStream adaptation" if name=="denstream_cold" else "CluStream-inspired online microcluster stage only")

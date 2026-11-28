@@ -78,3 +78,7 @@ ViewEngram can optionally learn global weights using a bounded EMA of each view'
 ## Graph, topology and transport extension
 
 Added weighted kNN graphs, normalized Laplacian heat signatures, DeltaCon affinities, Weisfeiler–Lehman kernel-induced distances, optional time-limited graph edit, Betti curves, persistence entropy, fixed-grid landscapes/images, entropy-inclusive debiased Sinkhorn and POT GW/FGW/partial/unbalanced transport. Unbalanced transport returns ground cost rather than the full regularized objective; graph edit may be a timeout upper bound; GW/FGW have local solutions. Optional POT numerical smoke tests require the extra dependency. Graph and persistence view expressions use the same typed registry.
+
+## Streaming density extensions
+
+Added `denstream_cold` (exponentially fading CFs, nearest potential/outlier insertion, promotion and periodic DenStream-form pruning, optional approximate macro connectivity) and `clustream_micro` (bounded online microclusters with stale removal or nearest-pair merge). They are explicitly named variants: the former skips offline DBSCAN initialization and its macro connectivity is simplified; the latter does not implement the original pyramidal time-frame history or macro clustering stage. Standard exact published implementations remain separate targets. Evaluation currently measures microcluster IDs, not macro partition quality.

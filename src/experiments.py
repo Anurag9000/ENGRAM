@@ -8,6 +8,7 @@ from .engrams import Engram
 from .view_engrams import ViewEngram
 from .online_controls import OnlineControl
 from .bayesian_full import FullDP
+from .stream_density import DensityStream
 from .views import ViewExtractor,validate_views
 from .registry import resolve
 from .utils import atomic_json,fingerprint,array_hash,seed_all,environment
@@ -50,6 +51,7 @@ def validate(cfg):
         if cfg.get("views"): raise ValueError("Views require view_medoid")
         if cfg["cluster"]["mode"] in OnlineControl.MODES: OnlineControl(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in FullDP.MODES: FullDP(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in DensityStream.MODES: DensityStream(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -57,6 +59,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"]=="view_medoid": return ViewEngram(cfg["views"],**cfg["cluster"])
     if cfg["cluster"]["mode"] in OnlineControl.MODES: return OnlineControl(**cfg["cluster"])
     if cfg["cluster"]["mode"] in FullDP.MODES: return FullDP(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in DensityStream.MODES: return DensityStream(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -64,6 +67,7 @@ def restore_learner(state):
     if mode=="view_medoid": return ViewEngram.restore(state)
     if mode in OnlineControl.MODES: return OnlineControl.restore(state)
     if mode in FullDP.MODES: return FullDP.restore(state)
+    if mode in DensityStream.MODES: return DensityStream.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):
