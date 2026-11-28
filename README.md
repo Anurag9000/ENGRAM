@@ -170,3 +170,5 @@ Structural-policy null-path calibration: `python run.py calibrate-structure --co
 Overlapping latent-feature control: `python run.py latent --config configs/latent_features.json --params '{"sweeps":10}'`.
 
 Overlapping subspace enumeration: `python run.py subspace --config configs/latent_features.json --params '{"max_order":2,"min_samples":2}'`. Results are catalogs of subspaces and memberships, not exclusive semantic partitions.
+
+Local auxiliary models: `python run.py train-auxiliary --config <spec.json>` accepts `model` (`id`, `input_dim`, `hidden`, `latent`), `training_matrix` (local numeric .npy), `provenance`, `output` (.pt), and `training` (`epochs`, `batch_size`, `lr`, `seed`, `device`). Use the emitted model configuration in the central runner. Generative models are frozen during clustering; no official test split is used by auxiliary training.

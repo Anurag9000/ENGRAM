@@ -31,6 +31,10 @@ def compatible(actual,required):
 def output_kind(spec,model):
     if "source" in spec:
         source=spec["source"]
+        from .generative_models import SOURCES as GENERATIVE_SOURCES
+        if model in GENERATIVE_SOURCES:
+            if source in GENERATIVE_SOURCES[model] or source=="raw_vector":return "vector"
+            raise ValueError("Unsupported generative model source "+source)
         from .parameter_geometry import PARAMETER_SOURCES
         if source in PARAMETER_SOURCES:
             if model not in ("dinov2_vitb14_reg","resnet_ssl","vit_ssl"):raise ValueError("Parameter geometry needs neural encoder")
@@ -158,7 +162,7 @@ class ViewExtractor:
             if value.ndim!=2: raise ValueError("Window must be samples by features")
         elif self.encoder is None or source=="raw_vector":
             value=np.asarray(x,float).ravel()
-            if self.encoder is not None: value=value/255.
+            if self.encoder is not None and np.asarray(x).dtype==np.uint8: value=value/255.
         elif source in ("raw_histogram","raw_texture","raw_wavelet","raw_edge"):
             from .raw_observables import raw_image
             value=raw_image(x,source,**s.get("params",{}));align="image_pixels" if source=="raw_edge" else ""

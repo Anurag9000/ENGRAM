@@ -21,6 +21,7 @@ from src.structural_calibration import calibrate_structure
 from src.latent_experiment import run_latent
 from src.subspace_experiment import run_subspace
 from src.multiview_experiment import run_multiview
+from src.generative_models import train_checkpoint
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -43,6 +44,7 @@ def main():
     p=sub.add_parser("resume"); p.add_argument("--run",required=True)
     p=sub.add_parser("reproduce"); p.add_argument("--config",required=True)
     p=sub.add_parser("offline"); p.add_argument("--config",required=True); p.add_argument("--algorithm",required=True); p.add_argument("--params",default="{}")
+    p=sub.add_parser("train-auxiliary");p.add_argument("--config",required=True)
     p=sub.add_parser("multiview-offline");p.add_argument("--config",required=True);p.add_argument("--algorithm",required=True);p.add_argument("--params",default="{}")
     p=sub.add_parser("subspace");p.add_argument("--config",required=True);p.add_argument("--params",default="{}")
     p=sub.add_parser("latent");p.add_argument("--config",required=True);p.add_argument("--params",default="{}")
@@ -65,6 +67,7 @@ def main():
         return 0 if result.wasSuccessful() else 1
     elif a.command=="reproduce": print(run_reproduction(config(a.config)))
     elif a.command=="offline": print(run_offline(config(a.config),a.algorithm,json.loads(a.params)))
+    elif a.command=="train-auxiliary": print(json.dumps(train_checkpoint(config(a.config)),indent=2))
     elif a.command=="multiview-offline": print(run_multiview(config(a.config),a.algorithm,json.loads(a.params)))
     elif a.command=="subspace": print(run_subspace(config(a.config),json.loads(a.params)))
     elif a.command=="latent": print(run_latent(config(a.config),json.loads(a.params)))

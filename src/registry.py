@@ -595,3 +595,10 @@ replace_planned("interaction.conditional_independence","interaction",("paired_ma
 register("repr.gaussian_copula_correlation","representation",("empirical_set",),"spd",dg.gaussian_copula_correlation,note="Shrinkage normal-score rank correlation")
 replace_planned("fusion.copula_fusion","fusion",("probability","spd"),"scalar",dg.copula_fusion,note="Standalone Gaussian copula density correction; calibrated CDFs required")
 replace_planned("fusion.bayesian_averaging","fusion",("log_densities","log_weights"),"scalar",dg.bayesian_averaging,note="Standalone normalized log mixture; valid supplied predictive densities required")
+
+from .generative_models import MODES as GEN_MODES,build as build_generative
+for name in GEN_MODES:
+    replace_planned("model."+name,"model",("model_spec",),"neural_model",build_generative,note="Small vector-domain local architecture and independent offline training; no pretrained image reproduction")
+for name in ("vae_posterior","reconstruction_residual","flow_logdet","diffusion_score","gan_discriminator"):
+    METHODS.pop("obs."+name,None)
+    register("obs."+name,"observable",("model","input"),"vector",mode="probe",note="Integrated local generative checkpoint adapter, explicit objective/coordinate convention")
