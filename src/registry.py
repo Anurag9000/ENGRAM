@@ -208,3 +208,6 @@ register("obs.jacobian_frobenius","observable",("model","input"),"tensor",ng.jac
 from .particle_mixture import ParticleMixture
 replace_planned("inference.particle_filter","inference",("vector",),"posterior",ParticleMixture,note="Fully adapted sequential importance/resampling over partitions")
 replace_planned("cluster.smc","cluster",("vector",),"posterior",ParticleMixture,note="Separate particles runner; no cross-particle semantic ID alignment")
+
+from .selection import nondominated
+replace_planned("search.pareto_promotion","search",("metric_rows",),"pareto_front",nondominated,note="Offline Pareto ranking of completed matched runs; not adaptive scheduling")

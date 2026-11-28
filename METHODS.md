@@ -66,3 +66,7 @@ Added frozen activation/preactivation gradients, gradient-times-activation, inpu
 ## Particle inference
 
 Fully adapted sequential importance/resampling for the diagonal conjugate DP or Pitman–Yor mixture is now implemented as a separate `particles` path. It maintains finite particles with sufficient statistics, updates weights by predictive likelihood, samples conditional allocations, and systematically resamples below an ESS threshold. Cross-particle component IDs are deliberately not aligned or scored as semantic identities. Memory exhaustion fails rather than truncating the target distribution. This is an approximate posterior over partitions, not exact inference; particle impoverishment remains possible.
+
+## Label-free selection
+
+Added a common raw-vector or fixed 8×8 RGB block-mean target. Fit cluster-conditioned target means from unlabeled calibration observations; development MSE is normalized against the calibration global-mean baseline. The Pareto front minimizes relative MSE, unsupported fraction, estimated state and stream latency among matching data/split manifests. This is a diagnostic common-target proxy, not a semantic objective, and it does not yet automatically promote or stop experiments. Completed runs can be skipped by exact configuration hash. No test data or semantic labels are used for this ranking.

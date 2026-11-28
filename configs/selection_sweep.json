@@ -1,0 +1,17 @@
+{
+  "base": "configs/selection.json",
+  "grid": {
+    "cluster.penalty": [
+      0.15,
+      0.4,
+      0.8,
+      1.5
+    ],
+    "seed": [
+      42,
+      43,
+      44
+    ]
+  },
+  "max_trials": 12
+}

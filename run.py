@@ -12,6 +12,7 @@ from src.reproduction import run_reproduction
 from src.offline_experiment import run_offline
 from src.detector_experiment import run_detector
 from src.particle_experiment import run_particles
+from src.selection import rank_runs
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -28,13 +29,14 @@ def main():
     p=sub.add_parser("evaluate"); p.add_argument("--run",required=True); p.add_argument("--split",default="development",choices=["development","calibration","test"])
     p=sub.add_parser("lock"); p.add_argument("--run",required=True)
     p=sub.add_parser("ablate"); p.add_argument("--config",required=True); p.add_argument("--dry-run",action="store_true")
-    p=sub.add_parser("sweep"); p.add_argument("--config",required=True); p.add_argument("--dry-run",action="store_true")
+    p=sub.add_parser("sweep"); p.add_argument("--config",required=True); p.add_argument("--dry-run",action="store_true"); p.add_argument("--skip-completed",action="store_true")
     p=sub.add_parser("resume"); p.add_argument("--run",required=True)
     p=sub.add_parser("reproduce"); p.add_argument("--config",required=True)
     p=sub.add_parser("offline"); p.add_argument("--config",required=True); p.add_argument("--algorithm",required=True); p.add_argument("--params",default="{}")
     p=sub.add_parser("particles"); p.add_argument("--config",required=True)
     p=sub.add_parser("detect"); p.add_argument("--config",required=True)
     p=sub.add_parser("regime"); p.add_argument("--config",required=True)
+    p=sub.add_parser("rank");p.add_argument("--group",default="runs")
     p=sub.add_parser("report"); p.add_argument("--group",default="runs")
     sub.add_parser("test")
     a=parser.parse_args()
@@ -54,6 +56,7 @@ def main():
     elif a.command=="calibrate": print(json.dumps(calibrate(a.run,a.beta),indent=2))
     elif a.command=="evaluate": print(json.dumps(evaluate(a.run,a.split),indent=2))
     elif a.command=="lock": print(json.dumps(lock(a.run),indent=2))
+    elif a.command=="rank": print(json.dumps(rank_runs(a.group),indent=2))
     elif a.command=="report": print(json.dumps(report(a.group),indent=2))
     elif a.command=="resume":
         root,summary=run(config(Path(a.run)/"config.json"),resume=a.run); print(root,summary)
@@ -73,7 +76,13 @@ def main():
             try:
                 validate(cfg)
                 if a.dry_run: print(json.dumps(cfg,sort_keys=True))
-                else: print(run(cfg))
+                else:
+                    from src.utils import fingerprint
+                    path=Path(cfg.get("output","runs"))/cfg["name"]/fingerprint(cfg)[:16]
+                    status=path/"status.json"
+                    if getattr(a,"skip_completed",False) and status.exists() and json.loads(status.read_text())["state"]=="completed":
+                        print("Skipping completed:",path)
+                    else: print(run(cfg))
             except Exception as e:
                 failures+=1; print("Rejected/failed:",repr(e),file=sys.stderr)
         if failures: return 1

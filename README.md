@@ -65,3 +65,10 @@ See [RESEARCH_PLAN.md](RESEARCH_PLAN.md) for the complete original plan and [MET
     python run.py detect --config configs/detector.json
 
 Particle mixtures report marginal predictive density, ESS, resampling and posterior component count, not a fictitious global ID across differently partitioned particles. Sequential detectors use independently generated null paths for finite-horizon threshold calibration.
+
+## Label-free comparison
+
+    python run.py sweep --config configs/selection_sweep.json --skip-completed
+    python run.py rank
+
+Ranking uses a common raw-input prediction proxy, calibration coverage, estimated persistent state and recorded stream latency. It compares identical data/split manifests only and does not read semantic accuracy or official test results. It is not a guarantee that the best proxy is the best semantic clustering.

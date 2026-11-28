@@ -14,6 +14,7 @@ from .utils import atomic_json,fingerprint,array_hash,seed_all,environment
 from .calibration import fit_mapping,predict_labels
 from .evaluation import clustering,semantic
 from .continual_metrics import CheckpointEvaluator
+from .selection import reconstruction_score
 
 DEFAULT={"name":"smoke","seed":42,"device":"cpu",
     "data":{"dataset":"synthetic","n":600,"d":8,"classes":5,"partition_seed":11,
@@ -199,8 +200,11 @@ def run(cfg,resume=None):
         summary={"mode":learner.params["mode"],"components":len(learner.components),
             "state_bytes_estimate":learner.nbytes(),"rejected":learner.rejected,
             "development":{"semantic":semantic(y[dev],pred),"clustering":clustering(learner,dx,y[dev])},
+            "stream_latency_s":float(sum(event["latency_s"] for event in events)),
             "runtime_this_invocation_s":time.perf_counter()-began,
             "official_test_evaluated":False}
+        if cfg.get("eval",{}).get("label_free_selection",False):
+            summary["label_free_selection"]=reconstruction_score(learner,cx,x[cal],dx,x[dev])
         assert before==fingerprint(learner.snapshot())
         atomic_json(root/"calibration"/"mapping.json",readout)
         atomic_json(root/"summary.json",summary)
