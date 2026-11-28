@@ -482,3 +482,10 @@ replace_planned("inference.hdp_inference","inference",("empirical_set",),"partit
 
 from .latent_features import indian_buffet
 replace_planned("cluster.indian_buffet","cluster",("empirical_set",),"binary_feature_matrix",indian_buffet,note="Offline bounded IBP overlapping features; separate latent runner, not exclusive clustering")
+
+from . import distribution_extensions as dx
+for name,kind in (("alpha_beta","vector"),("anderson_darling","scalar_sample"),("prokhorov","empirical_set"),("dudley","empirical_set"),("generalized_sliced_wasserstein","empirical_set"),("fisher_ipm","empirical_set"),("sobolev_ipm","empirical_set"),("classifier_two_sample","empirical_set"),("rank_biased_overlap","vector"),("hazard_distance","scalar_sample")):
+    replace_planned("dist."+name,"distance",(kind,kind),"scalar",getattr(dx,name),note="Finite estimator with explicit convention")
+replace_planned("dist.density_ratio","distance",("empirical_set",)*2,"scalar",dx.density_ratio_pearson,note="Directional in-sample regularized uLSIF Pearson plug-in, not a metric")
+replace_planned("repr.density_ratio","representation",("empirical_set",)*2,"density_ratio_model",dx.density_ratio,note="Standalone nonnegative least-squares ratio fit")
+replace_planned("interaction.conditional_density","interaction",("paired_matrix",)*2,"vector",dx.conditional_density,note="Fixed paired query points and Gaussian product kernels")
