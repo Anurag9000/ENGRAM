@@ -436,3 +436,7 @@ The view extractor now exposes typed observations with actual rank/axis metadata
 ## Evaluator-only semantic discovery proxies and lineage metrics
 
 Opt-in stream_discovery evaluates recorded pre-update novelty against semantic first arrival (explicitly a proxy, not local-mode truth), birth-linked class discovery coverage/delay, recurrence-gap identity reuse, and survival of explicit merge/split/retire lineage. Extra births within a semantic class are not automatically errors. Labels are read only by the evaluator after streaming; the raw prequential trace remains unlabeled. Unsupported structural-event contracts are not claimed as full lineage coverage. Campaigns now freeze nested base configurations and reject changed code at execution. Environment manifests include optional statistical library versions.
+
+## Causal adaptive PCA coordinates
+
+The streaming_pca_engram branch maintains an incrementally updated mean and rank-truncated centered scatter SVD. Rank-one mean-corrected updates are exact when the rank covers the dimension; discarded scatter is recorded otherwise. Every stored raw exemplar is reprojected in the current basis before scoring, so historical latent coordinates cannot become stale. Optional residual-space weighting preserves a portion of unexplained direction evidence. Prediction precedes the basis update and checkpoints preserve the basis, singular values and raw banks. This is a bounded adaptive-coordinate control, not a global exact covariance estimator after truncation.

@@ -859,3 +859,5 @@ def method_contract(m):
                     label_requirement="none",fit_scope="past_only",provenance="src/engrams.py")
     info.update(m.contract)
     return info
+
+register("cluster.streaming_pca_engram","cluster",("vector",),"assignment",mode="online",note="Rank-one centered SVD updates; raw exemplar banks reprojected under current basis; discarded scatter tracked.",contract={"observation_unit":"sample","required_axes":["feature"],"label_requirement":"none","fit_scope":"past_only","estimator":"rank-truncated incremental SVD","provenance":"src/streaming_pca_engram.py"})

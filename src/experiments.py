@@ -17,6 +17,7 @@ from .recency_mixture import RecencyMixture
 from .robust_dp import RobustDP
 from .coreset_stream import MergeReduce
 from .adaptive_encoder import AdaptiveEncoder
+from .streaming_pca_engram import StreamingPCAEngram
 from .competitive import Competitive
 from .competitive_maps import CompetitiveMap
 from .online_spectral import OnlineSpectral
@@ -121,6 +122,7 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in RobustDP.MODES: RobustDP(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in MergeReduce.MODES: MergeReduce(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in AdaptiveEncoder.MODES: AdaptiveEncoder(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in StreamingPCAEngram.MODES: StreamingPCAEngram(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in CompetitiveMap.MODES: CompetitiveMap(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in OnlineSpectral.MODES: OnlineSpectral(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in MacroStream.MODES: MacroStream(**cfg["cluster"])
@@ -155,6 +157,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in RobustDP.MODES:return RobustDP(**cfg["cluster"])
     if cfg["cluster"]["mode"] in MergeReduce.MODES:return MergeReduce(**cfg["cluster"])
     if cfg["cluster"]["mode"] in AdaptiveEncoder.MODES:return AdaptiveEncoder(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in StreamingPCAEngram.MODES:return StreamingPCAEngram(**cfg["cluster"])
     if cfg["cluster"]["mode"] in CompetitiveMap.MODES:return CompetitiveMap(**cfg["cluster"])
     if cfg["cluster"]["mode"] in OnlineSpectral.MODES:return OnlineSpectral(**cfg["cluster"])
     if cfg["cluster"]["mode"] in MacroStream.MODES:return MacroStream(**cfg["cluster"])
@@ -189,6 +192,7 @@ def restore_learner(state):
     if mode in RobustDP.MODES:return RobustDP.restore(state)
     if mode in MergeReduce.MODES:return MergeReduce.restore(state)
     if mode in AdaptiveEncoder.MODES:return AdaptiveEncoder.restore(state)
+    if mode in StreamingPCAEngram.MODES:return StreamingPCAEngram.restore(state)
     if mode in CompetitiveMap.MODES:return CompetitiveMap.restore(state)
     if mode in OnlineSpectral.MODES:return OnlineSpectral.restore(state)
     if mode in MacroStream.MODES:return MacroStream.restore(state)
