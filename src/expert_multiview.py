@@ -65,7 +65,7 @@ def evidence_accumulation(views,k,base_counts=(2,3,4),repeats=3,seed=42,max_rows
     x,_=aligned(views,None,max_rows);n=len(x[0])
     if not 1<=k<=n or not base_counts or any(not 1<=c<=n for c in base_counts) or not 1<=repeats<=20:raise ValueError("Invalid ensemble")
     p=[KMeans(c,n_init=1,random_state=seed+i*1000+j*20+r).fit_predict(a) for i,a in enumerate(x) for j,c in enumerate(base_counts) for r in range(repeats)]
-    d=1-coassociation(p);np.fill_diagonal(d,0)
+    d=np.clip(1-coassociation(p),0,1);np.fill_diagonal(d,0)
     return cut_tree(linkage(squareform(d,checks=False),method="average"),n_clusters=k).ravel()
 
 def multiplex_clustering(views,k,neighbors=5,coupling=1.,gamma=1.,seed=42,max_rows=512,max_vertices=2048):
