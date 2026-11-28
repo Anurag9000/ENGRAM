@@ -307,3 +307,7 @@ for id,note in (("fusion.local_view_specialization","Per-component pre-update ma
     METHODS.pop(id,None)
     register(id,family,("multiview",),"state",mode="online",note=note)
 register("structure.cusum_birth_gate","structure",("prequential_residual",),"evidence",mode="online",note="Optional global CUSUM gate, requires independent threshold calibration")
+
+from .variational import VariationalDP
+register("cluster.variational_dp_truncated","cluster",("vector",),"assignment",mode="online",note="Finite stick-breaking assumed-density update; not truncation-free VI")
+register("inference.variational_dp_truncated","inference",("vector",),"posterior",VariationalDP,mode="online",note="One-pass fractional conjugate updates, not full ELBO coordinate optimization")

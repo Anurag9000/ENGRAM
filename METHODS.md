@@ -106,3 +106,7 @@ Integrated RGB histograms, LBP texture, Sobel gradients and fixed Haar subband s
 ## Local Engram specialization and memory
 
 Added optional per-component pre-update discrepancy margin EMA, support-dependent bank size, dormant representative compression, and a configurable CUSUM residual gate on candidate promotion. These are label-free heuristics, not a calibrated posterior or guaranteed sequential test. Local weights change assignment geometry; representative merge/split checks remain global and reset affected local reliability. Compression loses exemplar information and is charged within learner state; it is not a free external archive. CUSUM requires independent null calibration for any claimed false-birth control. Defaults preserve previous fixed behavior.
+
+## Finite-stick variational approximation
+
+Added a separate causal truncated stick-breaking Gaussian mixture, with expected log mixture weights, expected conjugate Gaussian log likelihood and one-pass fractional sufficient-statistic updates. Active factors are defined by a declared support threshold; the truncation is a resource/model capacity, not a class count. This is a variational assumed-density approximation, not a full batch ELBO solver or truncation-free streaming variational inference. All allocated factors count toward the numeric budget. Predictive responsibilities are approximate and not independently calibrated.
