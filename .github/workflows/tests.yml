@@ -20,3 +20,4 @@ jobs:
       - run: python run.py sweep --config configs/combinatorial.json --dry-run
       - run: python run.py train --config configs/continual.json
       - run: python run.py regime --config configs/regime.json
+      - run: python run.py sweep --config configs/statistics.json --dry-run

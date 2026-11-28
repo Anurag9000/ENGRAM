@@ -38,3 +38,12 @@ For CIFAR use configs/cifar10.json or configs/cifar10_multiview.json as template
     python run.py evaluate --run runs/<study>/<id> --split test
 
 Only lock after choosing the final configuration independently of the official test. Do not use final test results to select new hyperparameters. Readout calibration is supervised; clustering updates are not. CPU CI does not exercise DINO weights or CIFAR downloads.
+
+
+## Statistical sweep and continual probes
+
+    python run.py sweep --config configs/statistics.json --dry-run
+    python run.py train --config configs/continual.json
+    python run.py regime --config configs/regime.json
+
+The typed view search enumerates compatible finite expression/distance pairs and bounded subsets, not every imaginable statistic. Regime clustering uses trailing windows and produces its own event output, not semantic image accuracy. Checkpoint probe metrics separate refitted readouts from the fixed initial readout; probe labels are evaluator-only and never feed component updates.

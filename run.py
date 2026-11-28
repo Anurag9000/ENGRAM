@@ -3,7 +3,7 @@ import argparse,json,sys,unittest
 from pathlib import Path
 from src.registry import rows
 from src.experiments import DEFAULT,validate,prepare,run
-from src.search import grid
+from src.search import grid,view_grid,expression_space
 from src.results import report
 from src.utils import array_hash
 from src.operations import extract_cache,calibrate,evaluate,lock
@@ -46,12 +46,23 @@ def main():
     elif a.command in ("sweep","ablate"):
         spec=config(a.config); base=config(spec["base"])
         if a.command=="ablate" and len(spec["grid"])!=1: raise ValueError("Ablation requires exactly one varied field")
-        for cfg in grid(base,spec["grid"],spec["max_trials"]):
+        if "view_space" in spec:
+            space=spec["view_space"]
+            if "generate" in space:
+                space={**space,"expressions":expression_space(**space["generate"])}
+            candidates,coverage=view_grid(base,space,spec["max_trials"])
+            print(json.dumps({"view_search":coverage}),file=sys.stderr)
+        else:
+            candidates=grid(base,spec["grid"],spec["max_trials"])
+        failures=0
+        for cfg in candidates:
             try:
                 validate(cfg)
                 if a.dry_run: print(json.dumps(cfg,sort_keys=True))
                 else: print(run(cfg))
-            except Exception as e: print("Rejected/failed:",repr(e),file=sys.stderr)
+            except Exception as e:
+                failures+=1; print("Rejected/failed:",repr(e),file=sys.stderr)
+        if failures: return 1
     else:
         cfg=config(a.config)
         for key in ("seed","device","out"):
