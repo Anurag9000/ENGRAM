@@ -136,11 +136,12 @@ class ViewEngram:
         if not self.components: return {"id":None,"new":True,"score":None,"probabilities":None}
         scores=[self.score(x,c) for c in self.components]
         mode=self.params["fusion_mode"]
+        # With component-specific radii, the lowest raw discrepancy may be
+        # inadmissible while another component accepts the same observation.
+        eligible=[i for i,c in enumerate(self.components) if np.isfinite(scores[i]) and (not allow_new or scores[i]<=self.radius(c))]
+        if not eligible:eligible=[i for i,s in enumerate(scores) if np.isfinite(s)]
+        if not eligible:return {"id":None,"new":True,"score":None,"probabilities":None}
         if mode in ("rank","consensus"):
-            # Relative rank chooses only among absolutely compatible components.
-            # Frozen predictions can still choose the closest available component.
-            eligible=[i for i,c in enumerate(self.components) if scores[i]<=self.radius(c)] if allow_new else list(range(len(scores)))
-            if not eligible:eligible=list(range(len(scores)))
             w=self.params["exemplar_weight"]
             per=[]
             for i in eligible:
@@ -149,7 +150,7 @@ class ViewEngram:
             ranks=(rank_aggregation if mode=="rank" else consensus)(per,self.weights())
             j=min(range(len(eligible)),key=lambda j:(ranks[j],scores[eligible[j]],self.components[eligible[j]].id))
             best=eligible[j]
-        else:best=int(np.argmin(scores))
+        else:best=min(eligible,key=lambda i:(scores[i],self.components[i].id))
         val=scores[best]
         isnew=allow_new and val>self.radius(self.components[best])
         return {"id":None if isnew else self.components[best].id,"new":bool(isnew),

@@ -200,3 +200,7 @@ Added a StreamKM++-inspired weighted merge-reduce quantizer. Each binary level s
 ## Additional deep vector clustering controls
 
 Added `iic_vectors` (negative mutual information of paired noisy-view cluster assignments), `scan_vectors` (fixed-feature nearest-neighbor agreement and marginal entropy), and `deepcluster_vectors` (alternating K-means pseudo-targets and class-balanced neural embedding updates). These are offline fixed-K adaptations of the respective objectives to the existing vector pipeline, not full published image-model reproductions. SCAN's optional confidence-based self-label stage is absent, and IIC's image augmentation/overclustering heads are not reproduced. DeepCluster uses a small MLP, not image-backbone fine-tuning. Original planned identifiers remain distinct. Synthetic tests verify objectives, gradients and runner dispatch, not scientific superiority.
+
+## Adaptive acceptance correction
+
+All multi-view fusion modes now select among absolutely compatible existing components when any are available, not simply the nearest component irrespective of its radius. If every component rejects, the observation remains novel. Frozen predictions ignore radii by design but abstain when every discrepancy is nonfinite (e.g., disjoint-support KL). This corrects an adaptive-radius false-birth edge case, not a calibrated novelty guarantee. Regression tests cover each fusion mode and nonfinite support mismatch.
