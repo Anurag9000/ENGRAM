@@ -576,3 +576,9 @@ for name,fn in MULTIVIEW.items():
 replace_planned("fusion.multiple_kernel","fusion",("aligned_vector_views",),"psd",multiple_kernel,note="Fixed weighted sum of PSD RBF kernels")
 replace_planned("cluster.coassociation","cluster",("aligned_partitions",),"psd",coassociation,note="Agreement matrix, not exclusive partition; used by offline consensus")
 replace_planned("fusion.pareto_fusion","fusion",("component_view_scores","weights"),"boolean_vector",pareto_front,note="Integrated ViewEngram nondominated shortlist, weighted absolute score tie-break")
+
+from . import dependent_partition as dpn
+for name in ("distance_dependent_crp","dp_student_offline"):
+    register("offline."+name,"cluster",("empirical_set",),"partition",getattr(dpn,name),mode="offline",note="Bounded posterior sampler; final draw, no convergence claim")
+replace_planned("cluster.distance_dependent_crp","cluster",("empirical_set",),"partition",dpn.distance_dependent_crp,note="Offline index-decay directed-link ddCRP")
+replace_planned("cluster.dp_student","cluster",("empirical_set",),"partition",dpn.dp_student_offline,note="Offline partially collapsed Gibbs with latent Gamma precisions; not the online ADF")
