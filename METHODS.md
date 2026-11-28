@@ -138,3 +138,7 @@ Added `optimize` for finite explicitly capped categorical spaces: Gaussian-proce
 ## Additional sequential evidence and null stress tests
 
 Added bounded known-variance Gaussian GLR, Gaussian-mean mixture likelihood-ratio e-process, specified-reference MEWMA and directional MCUSUM, and bounded-observation full-cut window scanning. The latter is ADWIN-inspired, not an exact ADWIN implementation. The e-process has a Ville threshold only under its declared iid Gaussian null and fixed prior; no universal guarantee under correlated/heavy-tailed data. `detect` now supports independent Gaussian, Student-t, stationary AR1 and uniform null paths, with controlled mean/variance/correlation changes and empirical finite-horizon calibration. The optimizer also enforces a one-hot encoding allocation cap.
+
+## Streaming sketches and tensor signatures
+
+Added mergeable Count-Min frequency estimates and checkpointable randomized fixed-capacity level compaction for quantiles. The latter is not the optimized KLL algorithm, and no unverified error guarantee is asserted. Tensor support adds explicit reshape (no implicit axis flattening), HOSVD/Tucker cores, TT-SVD reconstruction, fixed-rank spectral/residual signatures and optional TensorLy CP-ALS summaries. Tensor outputs may be explicitly flattened for vector methods; degenerate factor bases can rotate, so invariant spectra/residuals are preferable. These sketches are standalone numerical/state helpers, not yet substitutions for every learner's residual bank.

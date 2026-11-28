@@ -65,7 +65,7 @@ def output_kind(spec,model):
     if "input" in spec:
         kind=output_kind(spec["input"],model)
         op=spec.get("op")
-        allowed={"flatten":({"vector","matrix","psd","spd","empirical_set","scalar_sample"},"vector"),
+        allowed={"flatten":({"vector","matrix","psd","spd","empirical_set","scalar_sample","tensor"},"vector"),
           "mean":({"empirical_set","matrix"},"vector"),
           "quantiles":({"empirical_set","matrix"},"vector"),
           "summary":({"vector","matrix","empirical_set","scalar_sample"},"vector"),
@@ -80,14 +80,15 @@ def output_kind(spec,model):
           "persistence":({"empirical_set"},"persistence"),
           "column":({"empirical_set"},"scalar_sample"),
           "discretize":({"empirical_set"},"discrete_matrix"),
-          "positive":({"vector"},"vector")}
+          "positive":({"vector"},"vector"),
+          "tensor_reshape":({"vector","matrix","empirical_set"},"tensor")}
         if op in allowed:
             if kind not in allowed[op][0]: raise ValueError("Incompatible "+op+" with "+kind)
             return allowed[op][1]
         m=resolve(op)
         if m.function is None or len(m.inputs)!=1 or not compatible(kind,m.inputs[0]):
             raise ValueError("Incompatible unary operator "+str(op))
-        if m.output not in ("scalar","vector","matrix","psd","spd","probability","empirical_set","discrete_matrix","scalar_sample","sequence","subspace","persistence"):
+        if m.output not in ("scalar","vector","matrix","psd","spd","probability","empirical_set","discrete_matrix","scalar_sample","sequence","subspace","persistence","tensor"):
             raise ValueError("View operator must produce numerical array")
         return "vector" if m.output=="scalar" else m.output
     if "inputs" in spec:
@@ -220,6 +221,10 @@ class ViewExtractor:
             edges=vector(p["edges"])
             if np.any(np.diff(edges)<=0):raise ValueError("Sorted bin edges required")
             out=np.digitize(a,edges);align=item.alignment
+        elif op=="tensor_reshape":
+            shape=tuple(p["shape"])
+            if len(shape)<2 or any(n<1 for n in shape) or np.prod(shape)!=a.size or a.size>p.get("max_elements",262144):raise ValueError("Invalid explicit tensor shape")
+            out=a.reshape(shape)
         elif op=="positive":
             eps=p.get("eps",1e-8)
             if eps<=0:raise ValueError("Positive epsilon")

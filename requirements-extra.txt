@@ -5,3 +5,5 @@ hdbscan
 ripser
 persim
 PyWavelets
+
+tensorly

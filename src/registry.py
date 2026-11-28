@@ -353,3 +353,12 @@ replace_planned("temporal.mewma","temporal",("vector_stream",),"evidence",sx.Mul
 register("temporal.mcusum_directional","temporal",("vector_stream",),"evidence",sx.DirectionalMCUSUM,note="Specified multivariate mean-shift likelihood ratio")
 register("temporal.gaussian_mean_e","temporal",("scalar_stream",),"evidence",sx.GaussianMeanE,note="Gaussian mixture LR e-process under specified iid null; log evidence")
 register("temporal.bounded_window_scan","temporal",("scalar_stream",),"evidence",sx.BoundedWindowScan,note="ADWIN-inspired finite full-cut scan, not exact ADWIN")
+
+from . import sketches as sk,tensor_geometry as tg
+replace_planned("stat.count_min","statistic",("categorical_stream",),"sketch",sk.CountMin,note="Nonnegative integer frequency sketch with snapshot/merge")
+register("stat.compactor_quantiles","statistic",("scalar_sample",),"vector",sk.compact_quantiles,note="Fixed-capacity randomized level compactor; not optimized KLL")
+register("memory.compactor_quantiles","memory",("scalar_stream",),"sketch",sk.CompactorQuantiles,note="Checkpointable weighted retained samples")
+register("repr.tucker_core","representation",("tensor",),"tensor",tg.tucker_core,note="HOSVD core with explicitly declared ranks")
+replace_planned("matrix.tensor_tucker","statistic",("tensor",),"vector",tg.tucker_signature,note="HOSVD unfolding spectra and reconstruction residual")
+replace_planned("matrix.tensor_train","statistic",("tensor",),"vector",tg.tt_signature,note="TT-SVD unfolding spectra and residual")
+replace_planned("matrix.tensor_cp","statistic",("tensor",),"vector",tg.cp_signature,note="Optional TensorLy CP-ALS normalized weights and residual")
