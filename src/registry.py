@@ -406,3 +406,13 @@ from .hierarchy_baselines import ALGORITHMS as HIERARCHY
 for name,fn in HIERARCHY.items():
     METHODS.pop("cluster."+name,None)
     register("offline."+name,"cluster",("empirical_set",),"partition",fn,mode="offline",note="Bounded transductive comparator; see assumptions in METHODS.md")
+
+from . import metric_extensions as mx
+for name,kinds in (("bounded_lipschitz",("empirical_set",)*2),("max_sliced_wasserstein",("empirical_set",)*2),
+                   ("levy",("scalar_sample",)*2),("graph_heat",("matrix",)*2),("graphlet_distance",("matrix",)*2),
+                   ("acf_distance",("sequence",)*2),("transition_distance",("sequence",)*2),("functional_lp",("sequence",)*2)):
+    replace_planned("dist."+name,"distance",kinds,"scalar",getattr(mx,name),note="Explicit finite estimator; see METHODS.md")
+replace_planned("dist.graphlet_kernel","kernel",("matrix",)*2,"scalar",mx.graphlet_kernel,note="Three-node induced graphlet count kernel, not a distance")
+replace_planned("stat.graph_motifs","statistic",("matrix",),"vector",mx.graphlet_signature,note="Induced three-node graphlet counts")
+register("stat.acf_signature","statistic",("scalar_sample",),"vector",mx.acf_signature)
+register("repr.transition_matrix","representation",("sequence",),"matrix",mx.transition_signature)

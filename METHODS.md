@@ -174,3 +174,7 @@ Added weighted median and maximum distance aggregation, plus weighted average ra
 ## Additional hierarchical and density controls
 
 Added bounded full-subset CURE representative-point agglomeration, ROCK link-goodness agglomeration on a declared radius graph, shared-nearest-neighbor density clustering with DBSCAN core rules, and fixed-scale possibilistic C-means. ROCK can stop above the requested K if positive links are exhausted; PCM typicalities are not probabilities and coincident centers are possible. These are offline controls, not causal learning. Dense graph/agglomerative methods have sample caps; CURE does not implement its optional sampling/partition acceleration.
+
+## Additional distribution, graph and temporal comparisons
+
+Added finite empirical bounded-Lipschitz transport (truncated Euclidean ground metric with the max-norm/Lipschitz convention), finite random-direction maximum sliced Wasserstein (lower bound on the directional supremum), univariate empirical Levy distance, aligned graph heat-kernel distance, induced three-node graphlet signatures/kernel/distance, ACF profiles, smoothed categorical transition matrices/distances, and normalized-time interpolated functional Lp discrepancy. Graphlet kernel is registered as a kernel, not a distance. Graph heat requires known aligned vertices; functional Lp is a discrete quadrature approximation, not dynamic alignment. Transport and graph computations have explicit size limits.
