@@ -522,3 +522,11 @@ register("offline.ridge_subspace","cluster",("empirical_set",),"partition",mc.lo
 for name,fn in (("diffusion_map",mc.diffusion_map),("isomap",mc.isomap_embedding),("umap",mc.umap_embedding)):
     replace_planned("repr."+name,"representation",("empirical_set",),"empirical_set",fn,note="Fit on supplied rows only; offline or local window, no cross-window coordinate alignment")
 replace_planned("cluster.subclu","cluster",("empirical_set",),"subspace_catalog",mc.subclu,note="Bounded overlapping subspace enumeration; separate catalog, not a partition")
+
+from . import evidence_tests as et
+for name,inputs in (("sign_test",("scalar_sample",)),("variance_ratio",("scalar_sample",)*2),("z_mean",("scalar_sample",)),
+                    ("multi_sample",("scalar_samples",)),("contingency",("matrix",)),("mardia",("empirical_set",)),
+                    ("equivalence_welch",("scalar_sample",)*2),("block_bootstrap_mean",("scalar_sample",)),
+                    ("information_criteria",("likelihood","parameter_count","sample_count"))):
+    register("test."+name,"test",inputs,"test_result",getattr(et,name),mode="standalone",note="Explicit assumptions; not a distance or automatic structural decision")
+register("test.bonferroni","test",("pvalues",),"pvalues",et.bonferroni,mode="standalone")

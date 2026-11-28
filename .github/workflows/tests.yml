@@ -63,3 +63,4 @@ jobs:
       - run: python run.py calibrate-structure --config configs/structure_calibration.json --dry-run
       - run: python run.py latent --config configs/latent_features.json --params '{"sweeps":2}'
       - run: python run.py offline --config configs/smoke.json --algorithm diffusion_map_clustering --params '{"k":5,"dimension":4}'
+      - run: python run.py train --config configs/extended_evaluation.json

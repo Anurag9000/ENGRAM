@@ -24,7 +24,7 @@ from .views import ViewExtractor,validate_views,output_kind
 from .registry import resolve
 from .utils import atomic_json,fingerprint,array_hash,seed_all,environment
 from .calibration import fit_mapping,predict_labels
-from .evaluation import clustering,semantic
+from .evaluation import clustering,semantic,probe_intrinsic,calibration_diagnostics
 from .continual_metrics import CheckpointEvaluator
 from .selection import reconstruction_score
 from .resource_metrics import resource_snapshot
@@ -307,6 +307,9 @@ def run(cfg,resume=None):
             "runtime_this_invocation_s":time.perf_counter()-began,
             "official_test_evaluated":False,
             "process_resources_before":before_resources,"process_resources_after":resource_snapshot(cfg.get("device","cpu"))}
+        if cfg.get("eval",{}).get("extended_metrics",False):
+            summary["development"]["intrinsic"]=probe_intrinsic(learner,dx,seed=cfg["seed"])
+            summary["development"]["calibration_diagnostics"]=calibration_diagnostics(learner,dx,y[dev],readout,cfg["eval"].get("soft",False))
         if isinstance(learner,IndexedEngram):
             details=[json.loads(event["structural_detail"]) for event in events]
             queried=[v for v in details if "retrieved" in v];audits=[v["audit_match"] for v in details if "audit_match" in v]

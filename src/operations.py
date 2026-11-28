@@ -5,7 +5,7 @@ import numpy as np
 from .experiments import validate,prepare,feature_fn,manifest,restore_learner
 from .utils import atomic_json,fingerprint,array_hash
 from .calibration import fit_mapping,predict_labels
-from .evaluation import clustering,semantic
+from .evaluation import clustering,semantic,probe_intrinsic,calibration_diagnostics
 from .data import official_test
 
 def read(path):
@@ -85,5 +85,8 @@ def evaluate(path,split="development"):
     report={"split":split,"n":len(y),"semantic":semantic(y,pred),"clustering":clustering(model,z,y),
             "mapped_components":len(mapping["mapping"]),"total_components":len(model.components),
             "checkpoint_hash":fingerprint(ck["learner"])}
+    if cfg.get("eval",{}).get("extended_metrics",False):
+        report["intrinsic"]=probe_intrinsic(model,z,seed=cfg["seed"])
+        report["calibration_diagnostics"]=calibration_diagnostics(model,z,y,mapping,cfg["eval"].get("soft",False))
     assert before==fingerprint(model.snapshot())
     atomic_json(result,report);return report
