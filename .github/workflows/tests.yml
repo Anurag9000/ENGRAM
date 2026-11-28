@@ -75,3 +75,4 @@ jobs:
       - run: python run.py multiview-offline --config configs/multiview.json --algorithm mixture_experts --params '{"k":5,"iterations":5}'
       - run: python run.py train --config configs/spectral_landmarks.json
       - run: python run.py train --config configs/macro_stream.json
+      - run: python run.py train --config configs/deletion_dp.json

@@ -760,3 +760,9 @@ for name in NativeStream.MODES:
     METHODS.pop("cluster."+name,None)
     register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="Native River algorithm; finite numeric replay checkpoint, snapshot-local native IDs")
     _optional("river","cluster."+name)
+
+from .deletion_dp import DeletionDP
+METHODS.pop("cluster.dependent_dp",None)
+register("cluster.dependent_dp","cluster",("vector",),"assignment",mode="online",note="Independent deletion and CRP immigration dependent partition; single-path conjugate allocation")
+METHODS.pop("inference.dependent_dp",None)
+register("inference.dependent_dp","inference",("vector",),"posterior",DeletionDP,mode="online",note="Deletion-urn DP prior, conditional single-path inference; not arbitrary dependent random measure posterior")

@@ -21,6 +21,7 @@ from .competitive_maps import CompetitiveMap
 from .online_spectral import OnlineSpectral
 from .macro_stream import MacroStream
 from .native_stream import NativeStream
+from .deletion_dp import DeletionDP
 from .variational import VariationalDP
 from .temporal_bayes import FranchiseHMM
 from .bayesian_views import BayesianViews
@@ -105,6 +106,7 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in OnlineSpectral.MODES: OnlineSpectral(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in MacroStream.MODES: MacroStream(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in NativeStream.MODES: NativeStream(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in DeletionDP.MODES: DeletionDP(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -128,6 +130,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in OnlineSpectral.MODES:return OnlineSpectral(**cfg["cluster"])
     if cfg["cluster"]["mode"] in MacroStream.MODES:return MacroStream(**cfg["cluster"])
     if cfg["cluster"]["mode"] in NativeStream.MODES:return NativeStream(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in DeletionDP.MODES:return DeletionDP(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -151,6 +154,7 @@ def restore_learner(state):
     if mode in OnlineSpectral.MODES:return OnlineSpectral.restore(state)
     if mode in MacroStream.MODES:return MacroStream.restore(state)
     if mode in NativeStream.MODES:return NativeStream.restore(state)
+    if mode in DeletionDP.MODES:return DeletionDP.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):
