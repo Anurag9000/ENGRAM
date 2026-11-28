@@ -23,7 +23,7 @@ def main():
     p=sub.add_parser("list"); p.add_argument("--family")
     for cmd in ("validate","prepare","train","extract"):
         p=sub.add_parser(cmd); p.add_argument("--config"); p.add_argument("--seed",type=int)
-        p.add_argument("--device"); p.add_argument("--out"); p.add_argument("--dry-run",action="store_true")
+        p.add_argument("--device"); p.add_argument("--out"); p.add_argument("--dry-run",action="store_true"); p.add_argument("--allow-download",action="store_true")
         if cmd=="extract": p.add_argument("--split",default="stream",choices=["stream","development","calibration"])
     p=sub.add_parser("calibrate"); p.add_argument("--run",required=True); p.add_argument("--beta",type=float,default=0.)
     p=sub.add_parser("evaluate"); p.add_argument("--run",required=True); p.add_argument("--split",default="development",choices=["development","calibration","test"])
@@ -91,6 +91,9 @@ def main():
         for key in ("seed","device","out"):
             v=getattr(a,key,None)
             if v is not None: cfg["output" if key=="out" else key]=v
+        if getattr(a,"allow_download",False):
+            cfg["data"]["download"]=True
+            if cfg["model"]["id"]!="identity":cfg["model"]["allow_download"]=True
         validate(cfg)
         if a.command=="validate" or a.dry_run: print(json.dumps(cfg,indent=2))
         elif a.command=="extract": print(json.dumps(extract_cache(cfg,a.split),indent=2))

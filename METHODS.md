@@ -82,3 +82,7 @@ Added weighted kNN graphs, normalized Laplacian heat signatures, DeltaCon affini
 ## Streaming density extensions
 
 Added `denstream_cold` (exponentially fading CFs, nearest potential/outlier insertion, promotion and periodic DenStream-form pruning, optional approximate macro connectivity) and `clustream_micro` (bounded online microclusters with stale removal or nearest-pair merge). They are explicitly named variants: the former skips offline DBSCAN initialization and its macro connectivity is simplified; the latter does not implement the original pyramidal time-frame history or macro clustering stage. Standard exact published implementations remain separate targets. Evaluation currently measures microcluster IDs, not macro partition quality.
+
+## CIFAR setup and batching
+
+Pinned upstream DINOv2 commit `7764ea0f912e53c92e82eb78a2a1631e92725fc8` (verified through upstream GitHub), added CIFAR-100 configuration and explicit CLI download opt-in. Fixed-shape batched cache warming for frozen independent vector features; padding repeats a current batch item. Training still consumes observations sequentially and does not fit global transforms or inspect future cache entries. Cache keys include source code, actual weights, transforms, views, device, batch size and dependency versions. Batch size is part of the numerical experiment configuration; real-model equivalence and GPU throughput have not yet been measured. Multi-view/gradient pipelines remain single-image.

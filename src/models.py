@@ -4,13 +4,14 @@ import numpy as np
 class DINO:
     def __init__(self,repo,revision,device="cpu",allow_download=False):
         import torch
-        if not revision or revision in ("main","master","resolve_and_record"):
-            raise ValueError("Specify immutable DINOv2 git revision")
+        import re
+        if not isinstance(revision,str) or re.fullmatch(r"[0-9a-fA-F]{40}",revision) is None:
+            raise ValueError("Specify a full immutable DINOv2 git commit SHA")
         if not allow_download:
             raise ValueError("DINO hub requires explicit allow_download=true (or use a separately provisioned local adapter)")
         self.torch=torch
         self.device=device
-        self.model=torch.hub.load(repo+":"+revision,"dinov2_vitb14_reg",trust_repo=True).to(device).eval()
+        self.model=torch.hub.load(repo+":"+revision,"dinov2_vitb14_reg",trust_repo=True,skip_validation=True).to(device).eval()
         for p in self.model.parameters(): p.requires_grad_(False)
         import hashlib
         digest=hashlib.sha256()

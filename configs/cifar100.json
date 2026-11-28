@@ -1,0 +1,46 @@
+{
+  "name": "cifar100_cold_start",
+  "seed": 42,
+  "device": "cuda",
+  "data": {
+    "dataset": "cifar100",
+    "root": "data",
+    "download": false,
+    "partition_seed": 42,
+    "stream_n": 40000,
+    "development_n": 5000,
+    "calibration_n": 5000
+  },
+  "stream": {
+    "kind": "emergence_overlap",
+    "checkpoint_every": 1000
+  },
+  "model": {
+    "id": "dinov2_vitb14_reg",
+    "repo": "facebookresearch/dinov2",
+    "revision": "7764ea0f912e53c92e82eb78a2a1631e92725fc8",
+    "allow_download": false
+  },
+  "transforms": [
+    {
+      "id": "transform.identity",
+      "params": {}
+    }
+  ],
+  "cluster": {
+    "mode": "hybrid",
+    "penalty": 0.4,
+    "exemplar_weight": 0.15,
+    "exemplars": 5,
+    "max_state_bytes": 268435456
+  },
+  "eval": {
+    "soft": false
+  },
+  "cache": {
+    "enabled": true,
+    "root": "cache",
+    "batch_size": 16
+  },
+  "output": "runs"
+}

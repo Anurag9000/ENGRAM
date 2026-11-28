@@ -72,3 +72,14 @@ Particle mixtures report marginal predictive density, ESS, resampling and poster
     python run.py rank
 
 Ranking uses a common raw-input prediction proxy, calibration coverage, estimated persistent state and recorded stream latency. It compares identical data/split manifests only and does not read semantic accuracy or official test results. It is not a guarantee that the best proxy is the best semantic clustering.
+
+## Pinned CIFAR experiment setup
+
+CIFAR-10, CIFAR-100 and historical reproduction configs now pin upstream DINOv2 commit `7764ea0f912e53c92e82eb78a2a1631e92725fc8`. For a GPU machine, explicitly authorize data/model downloads:
+
+    python run.py extract --config configs/cifar10.json --split stream --allow-download
+    python run.py extract --config configs/cifar10.json --split calibration --allow-download
+    python run.py extract --config configs/cifar10.json --split development --allow-download
+    python run.py train --config configs/cifar10.json --allow-download
+
+Use the same flags for the corresponding training config. The cache is external to the learner; it only exposes requested per-image features. Vector embedding extraction supports fixed batches; multi-view and derivative probes stay at batch size one. The pinned source revision is verified upstream, but this repository has not yet verified a real DINOv2 GPU run. Download permission is explicit; do not interpret this as a reproduced benchmark.

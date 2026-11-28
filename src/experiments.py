@@ -36,6 +36,12 @@ def validate(cfg):
     if cfg.get("cache",{}).get("enabled",False) and cfg["model"]["id"]!="identity" and not cfg["model"].get("revision"):
         raise ValueError("Pinned model revision required for caching")
     if cfg["model"]["id"] not in ("identity","dinov2_vitb14_reg"): raise ValueError("Model")
+    if cfg["model"]["id"]!="identity":
+        import re
+        if re.fullmatch(r"[0-9a-fA-F]{40}",str(cfg["model"].get("revision",""))) is None:
+            raise ValueError("Full immutable model revision required")
+    if cfg.get("cache",{}).get("batch_size",1)<1:raise ValueError("Positive extraction batch size")
+    if cfg.get("views") and cfg.get("cache",{}).get("batch_size",1)!=1:raise ValueError("Multi-view probes currently require batch_size=1")
     if cfg["data"]["dataset"]!="synthetic" and cfg["model"]["id"]!="dinov2_vitb14_reg":
         raise ValueError("Images need a supported encoder")
     if cfg["data"]["dataset"]=="synthetic" and cfg["model"]["id"]!="identity": raise ValueError("Synthetic vectors need identity")
@@ -95,36 +101,68 @@ def feature_fn(cfg):
     if cfg.get("views"):
         fn=ViewExtractor(encoder,cfg["views"]).extract
         return cached_feature_fn(cfg,fn,identity,True),identity
-    def transform(x):
-        z=extract(x)
+    def apply(z):
         for step in cfg["transforms"]:
             z=resolve(step["id"],"transform").function(z,**step.get("params",{}))
         return np.asarray(z,dtype=float)
-    return cached_feature_fn(cfg,transform,identity,False),identity
+    def transform(x):return apply(extract(x))
+    def batch_transform(xs):
+        raw=encoder.extract(np.asarray(xs)) if encoder is not None else xs
+        return [apply(z) for z in raw]
+    return cached_feature_fn(cfg,transform,identity,False,batch_transform),identity
 
-def cached_feature_fn(cfg,fn,identity,multi):
+def cached_feature_fn(cfg,fn,identity,multi,batch_fn=None):
     if not cfg.get("cache",{}).get("enabled",False): return fn
     import hashlib,os
     code_root=Path(__file__).parent
     h=hashlib.sha256()
     for p in sorted(code_root.glob("*.py")):
         h.update(p.name.encode());h.update(p.read_bytes())
-    key=fingerprint({"model":cfg["model"],"weights":identity,"transforms":cfg["transforms"],
-                     "views":cfg.get("views"),"code":h.hexdigest()})
+    batch_size=int(cfg["cache"].get("batch_size",1))
+    if batch_size<1 or (batch_size>1 and batch_fn is None):raise ValueError("Unsupported cache batch size")
+    env=environment()
+    model_config={k:v for k,v in cfg["model"].items() if k!="allow_download"}
+    key=fingerprint({"model":model_config,"weights":identity,"transforms":cfg["transforms"],
+                     "views":cfg.get("views"),"code":h.hexdigest(),"batch_size":batch_size,
+                     "device":cfg.get("device","cpu"),"packages":env["packages"]})
     root=Path(cfg["cache"].get("root","cache"))/key
     root.mkdir(parents=True,exist_ok=True)
-    def get(x):
-        path=root/(array_hash(x)+".npz")
-        if path.exists():
-            with np.load(path,allow_pickle=False) as f:
-                parts=tuple(f[k] for k in sorted(f.files,key=lambda k:int(k[4:])))
-            return parts if multi else parts[0]
-        value=fn(x)
+    def path_for(x):return root/(array_hash(x)+".npz")
+    def load(path):
+        with np.load(path,allow_pickle=False) as f:
+            parts=tuple(f[k] for k in sorted(f.files,key=lambda k:int(k[4:])))
+        return parts if multi else parts[0]
+    def save(path,value):
         parts=value if multi else (value,)
+        if not all(np.isfinite(p).all() for p in parts):raise ValueError("Nonfinite cached feature")
         tmp=path.with_name(path.name+".%d.tmp"%os.getpid())
-        with tmp.open("wb") as stream: np.savez(stream,*parts)
+        with tmp.open("wb") as stream:np.savez(stream,*parts)
         os.replace(tmp,path)
-        return value
+    def compute(xs):
+        if batch_size==1:return [fn(x) for x in xs]
+        # Same configured forward batch shape for every cache fill. Independent
+        # frozen samples only; padding repeats the final element, not new data.
+        padded=list(xs)+[xs[-1]]*(batch_size-len(xs))
+        return batch_fn(padded)[:len(xs)]
+    def get(x):
+        path=path_for(x)
+        if path.exists():return load(path)
+        value=compute([x])[0]
+        save(path,value);return value
+    def warm(xs):
+        pending=[];paths=[];seen=set();count=0
+        def flush():
+            if not pending:return
+            for path,value in zip(paths,compute(pending)):save(path,value)
+            pending.clear();paths.clear();seen.clear()
+        for x in xs:
+            path=path_for(x)
+            if path.exists() or path in seen:continue
+            pending.append(x);paths.append(path);seen.add(path);count+=1
+            if len(pending)>=batch_size:flush()
+        flush()
+        return count
+    get.warm=warm;get.cache_dir=root
     return get
 
 def manifest(cfg,x,splits,model_hash):

@@ -30,8 +30,11 @@ def extract_cache(cfg,split="stream"):
     if split not in ("stream","development","calibration"): raise ValueError("No test extraction")
     if not cfg.get("cache",{}).get("enabled",False): raise ValueError("Enable cache explicitly")
     x,y,_,_,splits=prepare(cfg); transform,identity=feature_fn(cfg)
-    for i in splits[split]: transform(x[i])
-    return {"split":split,"samples":len(splits[split]),"model_hash":identity,
+    if hasattr(transform,"warm"):created=transform.warm(x[i] for i in splits[split])
+    else:
+        for i in splits[split]:transform(x[i])
+        created=None
+    return {"split":split,"samples":len(splits[split]),"new_cache_entries":created,"model_hash":identity,
             "split_hash":array_hash(splits[split])}
 
 def calibrate(path,beta=0.):
