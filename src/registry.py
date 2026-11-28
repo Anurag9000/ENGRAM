@@ -836,4 +836,4 @@ METHODS.pop("cluster.clustree",None)
 register("cluster.clustree","cluster",("vector",),"assignment",mode="online",note="Balanced fading CF tree with buffered interrupted insertions and bounded idle refinement; deterministic work budget, not wall-clock scheduler.")
 
 METHODS.pop("cluster.adaptive_view_selection",None)
-register("cluster.adaptive_view_selection","cluster",("multi_view",),"assignment",mode="online",note="Anchor-based causal cost-budgeted acquisition, periodic exploration, masked per-view representative banks; runner skips unselected training expressions.")
+register("cluster.adaptive_view_selection","cluster",("multiview",),"assignment",mode="online",note="Anchor-based causal cost-budgeted acquisition, periodic exploration, masked per-view representative banks; runner skips unselected training expressions.")

@@ -91,3 +91,7 @@ jobs:
       - run: python run.py train --config configs/clustree.json
 
       - run: python run.py train --config configs/adaptive_view_selection.json
+
+      - run: python run.py offline --config configs/temporal_slice_smoke.json --algorithm hdp_hmm --params '{"sweeps":1,"alpha":8,"gamma":0.3}'
+      - run: python run.py offline --config configs/temporal_slice_smoke.json --algorithm sticky_hdp_hmm --params '{"sweeps":1,"alpha":8,"gamma":0.3}'
+      - run: python run.py offline --config configs/temporal_slice_smoke.json --algorithm infinite_hsmm --params '{"sweeps":1,"alpha":8,"gamma":0.3,"duration_max":3}'

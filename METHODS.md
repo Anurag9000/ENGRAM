@@ -43,7 +43,7 @@ Registry states:
 
 ## Remaining research implementation
 
-The full plan and src/catalog.py document outstanding methods. Major remaining work includes advanced Bayesian inference (HDP/Pitman–Yor/dependent DP/SMC), exact named density stream algorithms, deep clustering and adaptive encoders, higher-order continuous estimators and conditional testing, full curvature/Fisher/kernel extraction, graph/topological and transport families, calibrated sequential evidence and adaptive multi-view fusion, resource/Pareto scheduling, further nonstationary datasets, exact resource measurement, and independent large-scale confirmatory experiments.
+The historical catalog in src/catalog.py records research targets. Use the live coverage command for current pending identifiers. The original 22-item remaining registry backlog now has executable scoped implementations; this does not imply every method reproduces the full published algorithm, supports arbitrary pipelines, or has been independently scientifically validated. Remaining research work includes fidelity comparisons, real-model and large-scale benchmarks, broader compatible composition, calibrated structural decisions, exact resource measurement and independent confirmatory experiments.
 
 No publication novelty, real-data accuracy, or continual-learning performance advantage is claimed.
 
@@ -400,3 +400,11 @@ Added a common bounded rolling-distance graph that computes only an incoming dis
 `spectral_online` updates the evolving affinity graph, performs warm-start shifted normalized-affinity subspace iteration with Rayleigh-Ritz extraction and overlap Procrustes alignment, records the residual, and uses periodic fixed-K macro clustering with maximum-overlap identity matching. The finite iteration count is an approximation; fixed K is a comparator parameter rather than discovered semantic count. Neither graph control can preserve identities after all representatives expire.
 
 `optics_stream` maintains exact core distances incrementally for neighborhoods affected by insertion/expiry, computes OPTICS reachability ordering with a priority queue, and extracts DBSCAN-style clusters at a configured epsilon on the maintenance schedule. This is not repeated offline sklearn OPTICS fitting; global ordering is recomputed on bounded retained data, rather than claiming a sublinear exact dynamic-order algorithm. Provisional assignments between maintenance steps are explicitly based on the last macro state. Tests exercise graph distance invariants, core-distance updates, modularity monotonicity, spectral orthogonality and checkpoint continuation.
+
+## Buffered ClusTree and actual adaptive acquisition
+
+ClusTree maintains a balanced fading clustering-feature tree with exact weighted moment aggregation, bounded node-visit insertion budgets, internal-entry buffers on interruption, conservative state-cap reservation, farthest-seed node splits, disjoint anytime cuts and optional idle refinement. This is a deterministic budgeted variant rather than original wall-clock scheduling or all original pruning and tree-maintenance rules. Buffer summaries are not raw samples; flushing them is a compressed update.
+
+Adaptive view selection uses an always-acquired anchor plus optional views chosen causally by past anchor-agreement margins, declared costs and periodic exploration. The training runner evaluates only selected expression trees, retaining masked per-component bounded banks without filling missing views. Frozen evaluation does not update the policy. Relative costs are configuration values; real hardware savings are not established. The evaluator computes all configured views independently, outside the learner's stream-acquisition budget. This control implements acquisition rather than merely adaptive fusion weights.
+
+The implementation register counts aliases and variants, and a closed planned backlog is not a publication-readiness criterion. Full optional-dependency CI complements minimal CPU CI; real pretrained-model weights, GPU runs and external datasets still require explicit experiment execution.

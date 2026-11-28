@@ -18,3 +18,7 @@ umap-learn
 datasketches>=5.2
 
 river
+
+# Optional Leiden graph clustering backend.
+igraph
+leidenalg
