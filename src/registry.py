@@ -711,3 +711,12 @@ for name in ("temporal_mixture","hdp_hmm_weak_limit","sticky_hdp_hmm_weak_limit"
     register("offline."+name,"cluster",("empirical_set",),"partition",getattr(bt,name),mode="offline",note="Blocked posterior path sampler; finite capacity, not truncation-free HDP")
 replace_planned("cluster.temporal_mixture","cluster",("empirical_set",),"partition",bt.temporal_mixture,note="Offline fixed-K Gaussian HMM, ordered observations")
 register("inference.hdp_hmm_weak_limit","inference",("empirical_set",),"posterior_path",bt.blocked_hmm,note="Finite symmetric Dirichlet weak-limit hierarchy with auxiliary sticky table counts")
+
+from . import structured_models as sm
+for name in sm.MODES:
+    replace_planned("model."+name,"model",("model_spec",),"neural_model",sm.build,note="Bounded local structured reconstruction model; independent offline training")
+    _optional("torch","model."+name)
+for name in ("rnn_hidden","lstm_gate","gate_route","gnn_message","moe_route","spike_train","ensemble_disagreement"):
+    METHODS.pop("obs."+name,None)
+    register("obs."+name,"observable",("model","input"),"tensor",mode="probe",note="Integrated structured-model observable; declared within-row axes")
+    _optional("torch","obs."+name)

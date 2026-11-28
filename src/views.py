@@ -33,6 +33,11 @@ def output_kind(spec,model):
         source=spec["source"]
         from .generative_models import SOURCES as GENERATIVE_SOURCES
         from .ssl_models import SOURCES as SSL_SOURCES
+        from .structured_models import SOURCES as STRUCTURED_SOURCES
+        if model in STRUCTURED_SOURCES:
+            if source=="raw_vector":return "vector"
+            if source in STRUCTURED_SOURCES[model]:return STRUCTURED_SOURCES[model][source]
+            raise ValueError("Unsupported structured model source "+source)
         if model in SSL_SOURCES:
             if source in SSL_SOURCES[model] or source=="raw_vector":return "vector"
             raise ValueError("Unsupported SSL model source "+source)
