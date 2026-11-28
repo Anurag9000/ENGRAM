@@ -29,3 +29,4 @@ jobs:
       - run: python run.py particles --config configs/particles.json
       - run: python run.py train --config configs/selection.json
       - run: python run.py rank
+      - run: python run.py train --config configs/adaptive_fusion.json

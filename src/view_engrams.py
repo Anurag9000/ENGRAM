@@ -28,7 +28,8 @@ class ViewEngram:
                  merge_every=0,merge_threshold=0.,frozen_after=None,mode="view_medoid",
                  residual_capacity=64,radius_quantile=None,radius_multiplier=1.5,
                  radius_min_support=16,split_every=0,split_min_support=3,split_gain=.5,
-                 memory_policy="central_diverse",memory_seed=42):
+                 memory_policy="central_diverse",memory_seed=42,
+                 fusion_mode="fixed",fusion_rate=.02,fusion_temperature=1.,fusion_min_weight=.1):
         if not views or penalty<0 or not 0<=exemplar_weight<=1 or exemplars<1 or birth_support<1:
             raise ValueError("Invalid view model")
         if max_state_bytes<128 or max_candidates<1 or candidate_ttl<1 or dormant_after<1 or merge_every<0 or merge_threshold<0:
@@ -42,31 +43,66 @@ class ViewEngram:
             raise ValueError("Invalid split policy")
         if memory_policy not in ("central_diverse","reservoir"):
             raise ValueError("Unknown memory policy")
+        if fusion_mode not in ("fixed","adaptive_margin","bounded_distance") or not 0<fusion_rate<=1 or fusion_temperature<=0 or not 0<=fusion_min_weight<=1:
+            raise ValueError("Invalid fusion policy")
         self.params=dict(views=views,penalty=penalty,exemplar_weight=exemplar_weight,exemplars=exemplars,
             max_state_bytes=max_state_bytes,max_components=max_components,birth_support=birth_support,
             candidate_ttl=candidate_ttl,max_candidates=max_candidates,dormant_after=dormant_after,
             merge_every=merge_every,merge_threshold=merge_threshold,frozen_after=frozen_after,mode=mode,
             residual_capacity=residual_capacity,radius_quantile=radius_quantile,radius_multiplier=radius_multiplier,
             radius_min_support=radius_min_support,split_every=split_every,split_min_support=split_min_support,
-            split_gain=split_gain,memory_policy=memory_policy,memory_seed=memory_seed)
+            split_gain=split_gain,memory_policy=memory_policy,memory_seed=memory_seed,
+            fusion_mode=fusion_mode,fusion_rate=fusion_rate,fusion_temperature=fusion_temperature,fusion_min_weight=fusion_min_weight)
         self.components=[]; self.candidates=[];self.time=0;self.next_id=0;self.next_candidate=-1;self.rejected=0
         self.aliases={};self.lineage=[]
+        self.view_reliability=np.zeros(len(views),dtype=float)
+        self.fusion_updates=0
         self.methods=[resolve(v["distance"],"distance").function for v in views]
+        if self.nbytes()>max_state_bytes:raise ValueError("Initial view state exceeds budget")
 
     def prepare(self,x):
         if len(x)!=len(self.methods): raise ValueError("View count changed")
         return tuple(finite(a) for a in x)
 
-    def distance(self,a,b):
-        w=[];d=[]
+    def weights(self):
+        p=self.params
+        base=np.array([v.get("weight",1.) for v in p["views"]],float)
+        if base.sum()<=0:raise ValueError("No weighted views")
+        base=base/base.sum()
+        if p["fusion_mode"]!="adaptive_margin":return base
+        logits=self.view_reliability/p["fusion_temperature"]
+        q=base*np.exp(logits-logits.max());q=q/q.sum()
+        return p["fusion_min_weight"]*base+(1-p["fusion_min_weight"])*q
+
+    def view_distances(self,a,b):
+        out=[]
         for x,y,v,fn in zip(a,b,self.params["views"],self.methods):
-            weight=v.get("weight",1.)
-            if not weight: continue
+            if not v.get("weight",1.):out.append(0.);continue
             score=float(fn(x,y,**v.get("params",{})))
-            if np.isnan(score) or score< -1e-8: raise ValueError("Invalid discrepancy")
-            w.append(weight);d.append(max(0,score)/v.get("scale",1.))
-        if not w: raise ValueError("No weighted views")
-        return float(np.dot(d,w)/sum(w))
+            if np.isnan(score) or score< -1e-8:raise ValueError("Invalid discrepancy")
+            out.append(max(0,score)/v.get("scale",1.))
+        return np.array(out)
+
+    def distance(self,a,b):
+        d=self.view_distances(a,b);w=self.weights()
+        active=w>0
+        if self.params["fusion_mode"]=="bounded_distance":
+            # Bounded monotone score transform, not across-component rank voting.
+            d=np.divide(d,1+d,out=np.ones_like(d),where=np.isfinite(d))
+        return float(d[active]@w[active])
+
+    def update_reliability(self,x,c):
+        p=self.params
+        if p["fusion_mode"]!="adaptive_margin" or len(self.components)<2:return
+        assigned=self.view_distances(x,c.examples[c.medoid])
+        alternatives=np.stack([self.view_distances(x,q.examples[q.medoid]) for q in self.components if q.id!=c.id])
+        closest=alternatives.min(0)
+        valid=np.isfinite(assigned)&np.isfinite(closest)
+        margin=np.zeros_like(assigned)
+        margin[valid]=(closest[valid]-assigned[valid])/(closest[valid]+assigned[valid]+1e-12)
+        r=p["fusion_rate"]
+        self.view_reliability[valid]=(1-r)*self.view_reliability[valid]+r*margin[valid]
+        self.fusion_updates+=1
 
     def score(self,x,c):
         w=self.params["exemplar_weight"]
@@ -76,7 +112,7 @@ class ViewEngram:
         return (1-w)*scores[c.medoid]+w*min(scores)
 
     def nbytes(self):
-        return 128+sum(c.nbytes() for c in self.components+self.candidates)+32*len(self.aliases)+64*len(self.lineage)
+        return 128+self.view_reliability.nbytes+sum(c.nbytes() for c in self.components+self.candidates)+32*len(self.aliases)+64*len(self.lineage)
 
     def radius(self,c):
         p=self.params
@@ -212,6 +248,9 @@ class ViewEngram:
         if not a["new"]:
             c=next(c for c in self.components if c.id==a["id"])
             kind="reactivate" if self.time-c.last_seen>=self.params["dormant_after"] else "reinforce"
+            # Learn reliability from the pre-update assigned/alternative representatives.
+            # Current prediction is already logged by the runner.
+            self.update_reliability(x,c)
             self.update(c,x);event={"kind":kind,"id":c.id}
         else:
             scores=[self.score(x,c) for c in self.candidates]
@@ -227,6 +266,7 @@ class ViewEngram:
                 event={"kind":"birth","id":c.id}
             else: event={"kind":"candidate","id":None}
         event["expired_candidates"]=[c.id for c in expired]
+        if self.params["fusion_mode"]=="adaptive_margin":event["view_weights"]=self.weights().tolist()
         merged=self._merge()
         if merged:
             event["merge"]=merged
@@ -245,7 +285,8 @@ class ViewEngram:
                     "medoid":c.medoid,"n":c.n,"last_seen":c.last_seen,"residuals":c.residuals,"birth_time":c.birth_time}
         return {"params":self.params,"time":self.time,"next_id":self.next_id,"next_candidate":self.next_candidate,
                 "rejected":self.rejected,"components":[save(c) for c in self.components],
-                "candidates":[save(c) for c in self.candidates],"aliases":self.aliases,"lineage":self.lineage}
+                "candidates":[save(c) for c in self.candidates],"aliases":self.aliases,"lineage":self.lineage,
+                "view_reliability":self.view_reliability.tolist(),"fusion_updates":self.fusion_updates}
 
     @classmethod
     def restore(cls,state):
@@ -255,6 +296,8 @@ class ViewEngram:
                                   c["medoid"],c["n"],c["last_seen"],c.get("residuals",[]),c.get("birth_time",0))
         for name in ("time","next_id","next_candidate","rejected","aliases"): setattr(model,name,state[name])
         model.lineage=state.get("lineage",[])
+        model.view_reliability=np.array(state.get("view_reliability",[0.]*len(model.methods)),float)
+        model.fusion_updates=state.get("fusion_updates",0)
         model.components=[load(c) for c in state["components"]]
         model.candidates=[load(c) for c in state["candidates"]]
         if model.nbytes()>model.params["max_state_bytes"]: raise ValueError("Checkpoint over budget")

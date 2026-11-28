@@ -70,3 +70,7 @@ Fully adapted sequential importance/resampling for the diagonal conjugate DP or 
 ## Label-free selection
 
 Added a common raw-vector or fixed 8×8 RGB block-mean target. Fit cluster-conditioned target means from unlabeled calibration observations; development MSE is normalized against the calibration global-mean baseline. The Pareto front minimizes relative MSE, unsupported fraction, estimated state and stream latency among matching data/split manifests. This is a diagnostic common-target proxy, not a semantic objective, and it does not yet automatically promote or stop experiments. Completed runs can be skipped by exact configuration hash. No test data or semantic labels are used for this ranking.
+
+## Adaptive fusion extension
+
+ViewEngram can optionally learn global weights using a bounded EMA of each view's normalized pre-update discrepancy margin between the assigned medoid and its closest alternative. Fixed prior weights and a minimum prior-mixture fraction prevent automatic removal of views. Weight updates are causal and checkpointed; fixed fusion remains default. This is a self-consistency heuristic with possible confirmation bias, not calibrated reliability or a proof of better discovery. Adaptive weights alter the geometry of existing representatives, so comparison against fixed weights and separate null calibration are necessary. A bounded monotone distance transform is also available, but is not rank voting.

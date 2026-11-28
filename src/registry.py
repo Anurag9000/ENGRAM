@@ -211,3 +211,6 @@ replace_planned("cluster.smc","cluster",("vector",),"posterior",ParticleMixture,
 
 from .selection import nondominated
 replace_planned("search.pareto_promotion","search",("metric_rows",),"pareto_front",nondominated,note="Offline Pareto ranking of completed matched runs; not adaptive scheduling")
+
+METHODS.pop("fusion.adaptive_reliability",None)
+register("fusion.adaptive_reliability","fusion",("multiview",),"weights",mode="online",note="ViewEngram global EMA of pre-update assignment/alternative margins; heuristic, no labels")
