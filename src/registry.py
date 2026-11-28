@@ -612,3 +612,8 @@ replace_planned("cluster.low_rank_subspace","cluster",("empirical_set",),"partit
 replace_planned("cluster.hypergraph_clustering","cluster",("empirical_set",),"partition",hypergraph_clustering,note="Normalized incidence Laplacian spectral control")
 register("offline.robust_lrr","cluster",("empirical_set",),"partition",robust_lrr,mode="offline")
 register("offline.hypergraph_clustering","cluster",("empirical_set",),"partition",hypergraph_clustering,mode="offline")
+
+from .drift_adapters import ADWIN,KSWIN,GraphChange
+for name,cls in (("adwin",ADWIN),("kswin",KSWIN)):
+    replace_planned("temporal."+name,"temporal",("scalar_stream",),"binary_alarm",cls,note="Optional upstream River implementation; native alarm or conservative rank-calibrated path maximum")
+replace_planned("temporal.graph_change","temporal",("vector_stream",),"evidence",GraphChange,note="Adjacent-window weighted kNN graph heat-trace discrepancy")

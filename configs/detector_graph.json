@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "id": "graph_change",
+    "window": 12,
+    "neighbors": 3,
+    "gamma": 1
+  },
+  "horizon": 64,
+  "change_at": 32,
+  "alpha": 0.1,
+  "calibration_paths": 19,
+  "evaluation_paths": 10,
+  "mean_shift": 1.5,
+  "seed": 42,
+  "dimension": 2,
+  "shift": "variance"
+}

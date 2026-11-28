@@ -16,3 +16,5 @@ diptest
 umap-learn
 
 datasketches>=5.2
+
+river

@@ -37,11 +37,17 @@ def run_detector(cfg):
                 else:raise ValueError("Unknown shift")
                 if null=="uniform":a=np.clip(a,0,1)
             yield a[:,0] if dim==1 else a
-    threshold=calibrate_max(spec,paths(np.random.default_rng(rngs[0]),n),cfg.get("alpha",.05))
+    threshold_mode=cfg.get("threshold_mode","rank_calibrated")
+    if threshold_mode=="native_alarm":
+        if spec["id"] not in ("adwin","kswin"):raise ValueError("Native-alarm mode needs binary upstream monitor")
+        threshold=.5
+    elif threshold_mode=="rank_calibrated":
+        threshold=calibrate_max(spec,paths(np.random.default_rng(rngs[0]),n),cfg.get("alpha",.05))
+    else:raise ValueError("Unknown threshold mode")
     null=[first_alarm(spec,x,threshold) for x in paths(np.random.default_rng(rngs[1]),n_eval)]
     alarms=[first_alarm(spec,x,threshold) for x in paths(np.random.default_rng(rngs[2]),n_eval,True)]
     delays=[a-change for a in alarms if a is not None and a>=change]
-    out={"threshold":threshold,"horizon":h,"change_at":change,"calibration_paths":n,"evaluation_paths":n_eval,
+    out={"threshold":threshold,"threshold_mode":threshold_mode,"horizon":h,"change_at":change,"calibration_paths":0 if threshold_mode=="native_alarm" else n,"evaluation_paths":n_eval,
          "null_alarm_fraction":float(np.mean([a is not None for a in null])),
          "prechange_alarm_fraction":float(np.mean([a is not None and a<change for a in alarms])),
          "postchange_first_detection_fraction":len(delays)/n_eval,
