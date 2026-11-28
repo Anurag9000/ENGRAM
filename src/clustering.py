@@ -39,6 +39,9 @@ def offline(name,x,**params):
     if name in ("dp_gibbs_offline","dp_split_merge_offline"):
         from . import collapsed_partition
         return getattr(collapsed_partition,name)(x,**params)
+    if name in ("temporal_mixture","hdp_hmm_weak_limit","sticky_hdp_hmm_weak_limit"):
+        from . import blocked_temporal
+        return getattr(blocked_temporal,name)(x,**params)
     if name=="dp_factor_model":
         from .factor_partition import dp_factor_model
         return dp_factor_model(x,**params)

@@ -705,3 +705,9 @@ from . import incremental_projection as ip
 replace_planned("repr.incremental_pca","representation",("empirical_set",),"empirical_set",ip.incremental_pca,note="Incremental SVD over supplied batches; final local coordinate transform")
 register("repr.manifold_geodesic_signature","representation",("empirical_set",),"vector",ip.manifold_signature,note="Fixed quantile signature of connected kNN geodesic geometry")
 register("stat.mdl_quantized_gaussian","statistic",("empirical_set",),"scalar",ip.gaussian_mdl_quantized,note="Quantized diagonal Gaussian two-part approximation, not universal MDL")
+
+from . import blocked_temporal as bt
+for name in ("temporal_mixture","hdp_hmm_weak_limit","sticky_hdp_hmm_weak_limit"):
+    register("offline."+name,"cluster",("empirical_set",),"partition",getattr(bt,name),mode="offline",note="Blocked posterior path sampler; finite capacity, not truncation-free HDP")
+replace_planned("cluster.temporal_mixture","cluster",("empirical_set",),"partition",bt.temporal_mixture,note="Offline fixed-K Gaussian HMM, ordered observations")
+register("inference.hdp_hmm_weak_limit","inference",("empirical_set",),"posterior_path",bt.blocked_hmm,note="Finite symmetric Dirichlet weak-limit hierarchy with auxiliary sticky table counts")

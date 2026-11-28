@@ -320,3 +320,7 @@ Integrated fixed-K product-of-experts (conditional independent Gaussian view emi
 ## Fixed-landmark online spectral control and incremental projection
 
 Added causal fixed-prefix normalized-kernel Nyström embedding with online K-means, checkpointable landmark/basis/prototype state and explicit warmup abstention. Landmark fit uses only previously consumed observations; historical predictions are not rewritten. This is a fixed-K comparator, not an evolving full-graph spectral algorithm. Added sklearn IncrementalPCA fitting over supplied ordered batches, connected-kNN geodesic quantile signatures and quantized two-part diagonal Gaussian codelength approximation. Independent local PCA coordinate systems are not implicitly aligned, and the codelength is not universal MDL.
+
+## Blocked temporal mixture posterior inference
+
+Added offline Gaussian HMM and finite weak-limit sticky/nonsticky HDP-HMM Gibbs controls. Historical state paths are resampled by forward filtering/backward sampling; NIG emission parameters, transition rows, auxiliary restaurant table counts and global Dirichlet weights are sampled conditionally. The initial state is drawn from the global weights in the hierarchy. Capacity is explicit and numerical underflow is rejected. These finite weak-limit samplers are distinct from truncation-free HDP-HMM and from the existing online single-path franchise approximation. The final posterior path draw is not a mixing or MAP certificate. `offline` exposes all three methods.
