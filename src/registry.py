@@ -436,3 +436,7 @@ for name in ("cosine","mse","l1","huber","feature_kl","feature_js","feature_cros
 
 from .robust_dp import RobustDP
 register("cluster.dp_student_adf","cluster",("vector",),"assignment",mode="online",note="Fixed-scale Student-t emissions, quadrature and diagonal assumed-density moment matching; exact DP-t remains planned")
+
+from .coreset_stream import MergeReduce
+register("cluster.merge_reduce_coreset","cluster",("vector",),"assignment",mode="online",note="Weighted merge-reduce quantization; not a certified StreamKM++ coreset")
+register("memory.merge_reduce_summary","memory",("vector_stream",),"weighted_summary",MergeReduce,note="Checkpointable binary-level weighted summaries")

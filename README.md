@@ -145,3 +145,5 @@ Additional fusion control: `python run.py train --config configs/rank_fusion.jso
 Optional indexed geometric Engram: `python run.py train --config configs/indexed_engram.json`. Audit records compare approximate assignments with exact enumeration; novelty falls back to full search when needed.
 
 Robust online mixture control: `python run.py train --config configs/robust_dp.json` (fixed-scale Student-t emissions and assumed-density inference).
+
+Weighted stream-summary control: `python run.py train --config configs/merge_reduce.json`.

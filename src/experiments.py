@@ -14,6 +14,7 @@ from .stream_grid import GridStream
 from .shared_density import SharedDensity
 from .recency_mixture import RecencyMixture
 from .robust_dp import RobustDP
+from .coreset_stream import MergeReduce
 from .competitive import Competitive
 from .variational import VariationalDP
 from .temporal_bayes import FranchiseHMM
@@ -86,6 +87,7 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in SharedDensity.MODES: SharedDensity(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in IndexedEngram.MODES: IndexedEngram(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in RobustDP.MODES: RobustDP(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in MergeReduce.MODES: MergeReduce(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -103,6 +105,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in SharedDensity.MODES:return SharedDensity(**cfg["cluster"])
     if cfg["cluster"]["mode"] in IndexedEngram.MODES:return IndexedEngram(**cfg["cluster"])
     if cfg["cluster"]["mode"] in RobustDP.MODES:return RobustDP(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in MergeReduce.MODES:return MergeReduce(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -120,6 +123,7 @@ def restore_learner(state):
     if mode in SharedDensity.MODES:return SharedDensity.restore(state)
     if mode in IndexedEngram.MODES:return IndexedEngram.restore(state)
     if mode in RobustDP.MODES:return RobustDP.restore(state)
+    if mode in MergeReduce.MODES:return MergeReduce.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):
