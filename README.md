@@ -126,3 +126,12 @@ The search uses only common-target development scores, with declared resource/co
     python run.py list --status planned
 
 Counts are method identifiers, not distinct algorithms or evidence of scientific validation.
+
+## Additional causal density and memory controls
+
+    python run.py train --config configs/grid_stream.json
+    python run.py train --config configs/shared_density.json
+    python run.py train --config configs/recency_dp.json
+    python run.py train --config configs/memory_policy.json
+
+The density-grid/shared-density methods are documented streaming variants. Recency-weighted Gaussian allocation is distinct from exact dependent-DP inference.

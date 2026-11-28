@@ -1,0 +1,39 @@
+{
+  "name": "shared_density",
+  "seed": 42,
+  "device": "cpu",
+  "data": {
+    "dataset": "synthetic",
+    "n": 600,
+    "d": 8,
+    "classes": 5,
+    "partition_seed": 11,
+    "stream_n": 400,
+    "development_n": 100,
+    "calibration_n": 100
+  },
+  "stream": {
+    "kind": "emergence_overlap",
+    "checkpoint_every": 100
+  },
+  "model": {
+    "id": "identity"
+  },
+  "transforms": [
+    {
+      "id": "transform.identity",
+      "params": {}
+    }
+  ],
+  "cluster": {
+    "mode": "shared_density_macro",
+    "radius": 0.5,
+    "min_mass": 2,
+    "maintenance": 10,
+    "decay": 0.001
+  },
+  "eval": {
+    "soft": false
+  },
+  "output": "runs"
+}

@@ -10,6 +10,7 @@ from .online_controls import OnlineControl
 from .bayesian_full import FullDP
 from .stream_density import DensityStream
 from .stream_grid import GridStream
+from .shared_density import SharedDensity
 from .recency_mixture import RecencyMixture
 from .competitive import Competitive
 from .variational import VariationalDP
@@ -80,6 +81,7 @@ def validate(cfg):
         elif cfg["cluster"]["mode"] in FranchiseHMM.MODES: FranchiseHMM(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in GridStream.MODES: GridStream(**cfg["cluster"])
         elif cfg["cluster"]["mode"] in RecencyMixture.MODES: RecencyMixture(**cfg["cluster"])
+        elif cfg["cluster"]["mode"] in SharedDensity.MODES: SharedDensity(**cfg["cluster"])
         else: Engram(**cfg["cluster"])
     return cfg
 
@@ -94,6 +96,7 @@ def make_learner(cfg):
     if cfg["cluster"]["mode"] in VariationalDP.MODES:return VariationalDP(**cfg["cluster"])
     if cfg["cluster"]["mode"] in GridStream.MODES:return GridStream(**cfg["cluster"])
     if cfg["cluster"]["mode"] in RecencyMixture.MODES:return RecencyMixture(**cfg["cluster"])
+    if cfg["cluster"]["mode"] in SharedDensity.MODES:return SharedDensity(**cfg["cluster"])
     return Engram(**cfg["cluster"])
 
 def restore_learner(state):
@@ -108,6 +111,7 @@ def restore_learner(state):
     if mode in VariationalDP.MODES:return VariationalDP.restore(state)
     if mode in GridStream.MODES:return GridStream.restore(state)
     if mode in RecencyMixture.MODES:return RecencyMixture.restore(state)
+    if mode in SharedDensity.MODES:return SharedDensity.restore(state)
     return Engram.restore(state)
 
 def prepare(cfg):

@@ -388,3 +388,7 @@ from .memory import select_bank
 register("cluster.recency_dp_gaussian","cluster",("vector",),"assignment",mode="online",note="Fading allocation power-likelihood approximation; not exact dependent DP")
 for id,policy in (("kcenter_coreset","kcenter"),("density_sampling","density"),("boundary_sampling","boundary")):
     replace_planned("memory."+id,"memory",("candidate_vectors",),"exemplars",partial(select_bank,policy=policy),note="Bounded candidate-bank heuristic, integrated vector Engram")
+
+from .shared_density import SharedDensity
+for name in SharedDensity.MODES:
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="DBSTREAM-inspired shared-coverage density graph, explicitly bounded variant")

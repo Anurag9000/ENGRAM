@@ -158,3 +158,7 @@ Added D-Stream-inspired sparse fading grid cells with fixed density thresholds, 
 ## Recency Bayesian allocation and vector memory policies
 
 Added `recency_dp_gaussian` with exponentially fading allocation support and optional power-likelihood discounted emission sufficient statistics. Lifetime counts remain separate. With zero decay this reduces to the existing hard-path diagonal DP-GMM allocation; the nonzero-decay model is an explicit approximation, not exact dependent-DP inference. Added reservoir, central, boundary, density and farthest-first candidate-bank policies to vector Engram, preserving the default central-diverse policy. These policies act only on retained exemplars plus the incoming observation; no claim of whole-history optimal coresets. Density and boundary selection may bias coverage. The sparse-grid macro component count now reports macro groups, not cells.
+
+## Shared-density streaming graph
+
+Added bounded DBSTREAM-inspired microclusters with fading support, Gaussian-neighborhood center steps, shared-coverage edge counts and normalized connectivity of supported nodes. Separate micro and macro prediction modes preserve the distinction between representation cells and discovered groups; macro IDs reuse historical overlap when possible. The original DBSTREAM center separation and cleanup rules are not claimed. Missing edges under numeric capacity are counted, and independent frozen predictions do not mutate the graph. Exact DBSTREAM remains planned.

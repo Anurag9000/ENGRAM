@@ -49,3 +49,4 @@ jobs:
       - run: python run.py train --config configs/grid_stream.json
       - run: python run.py train --config configs/recency_dp.json
       - run: python run.py train --config configs/memory_policy.json
+      - run: python run.py train --config configs/shared_density.json
