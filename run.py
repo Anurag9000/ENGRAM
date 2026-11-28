@@ -5,6 +5,7 @@ from src.registry import rows,coverage
 from src.experiments import DEFAULT,validate,prepare,run
 from src.search import grid,view_grid,expression_space
 from src.results import report
+from src.research_report import detailed_report
 from src.utils import array_hash
 from src.operations import extract_cache,calibrate,evaluate,lock
 from src.regimes import run_regime
@@ -60,7 +61,7 @@ def main():
     p=sub.add_parser("promote");p.add_argument("--config",required=True);p.add_argument("--dry-run",action="store_true")
     p=sub.add_parser("compare");p.add_argument("--config",required=True)
     p=sub.add_parser("rank");p.add_argument("--group",default="runs")
-    p=sub.add_parser("report"); p.add_argument("--group",default="runs")
+    p=sub.add_parser("report"); p.add_argument("--group",default="runs");p.add_argument("--out")
     sub.add_parser("test")
     a=parser.parse_args()
     if a.command=="list": print(json.dumps([r for r in rows(a.family) if not a.status or r["status"]==a.status],indent=2))
@@ -106,7 +107,7 @@ def main():
         print(json.dumps(promote(spec,a.dry_run),indent=2))
     elif a.command=="compare": print(json.dumps(compare_runs(**config(a.config)),indent=2))
     elif a.command=="rank": print(json.dumps(rank_runs(a.group),indent=2))
-    elif a.command=="report": print(json.dumps(report(a.group),indent=2))
+    elif a.command=="report": print(json.dumps(detailed_report(a.group,a.out) if a.out else report(a.group),indent=2))
     elif a.command=="resume":
         root,summary=run(config(Path(a.run)/"config.json"),resume=a.run); print(root,summary)
     elif a.command in ("sweep","ablate"):

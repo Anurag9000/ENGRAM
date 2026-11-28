@@ -7,6 +7,7 @@ from .utils import atomic_json,fingerprint,array_hash
 from .calibration import fit_mapping,predict_labels
 from .evaluation import clustering,semantic,probe_intrinsic,calibration_diagnostics
 from .data import official_test
+from .provenance import check_identity
 
 def read(path):
     return json.loads(Path(path).read_text())
@@ -22,8 +23,7 @@ def frozen_run(path):
 def verify_data(root,cfg):
     x,y,_,_,splits=prepare(cfg); transform,identity=feature_fn(cfg)
     new=manifest(cfg,x,splits,identity); old=read(root/"manifest.json")
-    for k in ("config_hash","data_hash","split_hashes","model_hash"):
-        if new[k]!=old[k]: raise ValueError("Data/model/config changed: "+k)
+    check_identity(old,new)
     return x,y,splits,transform
 
 def extract_cache(cfg,split="stream"):

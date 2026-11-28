@@ -43,6 +43,7 @@ from .evaluation import clustering,semantic,probe_intrinsic,calibration_diagnost
 from .continual_metrics import CheckpointEvaluator
 from .selection import reconstruction_score
 from .resource_metrics import resource_snapshot
+from .provenance import code_identity,capture_rng,restore_rng,check_identity
 from .generative_models import MODES as GENERATIVE,architecture as generative_architecture
 from .ssl_models import MODES as SSL,architecture as ssl_architecture
 from .structured_models import MODES as STRUCTURED,architecture as structured_architecture
@@ -311,7 +312,8 @@ def cached_feature_fn(cfg,fn,identity,multi,batch_fn=None):
 def manifest(cfg,x,splits,model_hash):
     return {"config_hash":fingerprint(cfg),"data_hash":array_hash(x),
             "split_hashes":{k:array_hash(v) for k,v in splits.items()},
-            "model_hash":model_hash,"environment":environment(),
+            "model_hash":model_hash,"environment":environment(),"code_hash":code_identity(),
+            "device":cfg.get("device","cpu"),"schema_version":2,
             "protocol":"label-blind sample-level predict-before-update"}
 
 def run(cfg,resume=None,stop_after=None):
@@ -328,8 +330,7 @@ def run(cfg,resume=None,stop_after=None):
     if resume:
         if (root/"final_lock.json").exists(): raise ValueError("Locked final run cannot resume")
         old=json.loads((root/"manifest.json").read_text())
-        for key in ("config_hash","data_hash","split_hashes","model_hash"):
-            if old[key]!=mf[key]: raise ValueError("Resume fingerprint mismatch: "+key)
+        check_identity(old,mf)
         ck=json.loads((root/"checkpoint.json").read_text())
         learner=restore_learner(ck["learner"])
         start=ck["cursor"]
@@ -347,12 +348,14 @@ def run(cfg,resume=None,stop_after=None):
                                    [transform(x[i]) for i in di],y[di],cfg["eval"].get("soft",False))
         if resume and ck.get("probe_state"): probes.restore(ck["probe_state"])
     seen=set(map(int,y[splits["stream"][:start]])) if probes is not None else set()
+    if resume:restore_rng(ck["rng"],cfg["model"]["id"]!="identity")
     atomic_json(root/"status.json",{"state":"running"})
     began=time.perf_counter()
     before_resources=resource_snapshot(cfg.get("device","cpu"),reset_gpu=True)
     def checkpoint(cursor):
         atomic_json(root/"checkpoint.json",{"cursor":cursor,"learner":learner.snapshot(),"events":events,
-            "probe_state":probes.snapshot() if probes is not None else None})
+            "probe_state":probes.snapshot() if probes is not None else None,
+            "rng":capture_rng(cfg["model"]["id"]!="identity")})
     try:
         for t,idx in enumerate(splits["stream"][start:end],start):
             ts=time.perf_counter()
@@ -427,6 +430,7 @@ def run(cfg,resume=None,stop_after=None):
             summary["label_free_selection"]=reconstruction_score(learner,cx,x[cal],dx,x[dev])
         assert before==fingerprint(learner.snapshot())
         atomic_json(root/"calibration"/"mapping.json",readout)
+        atomic_json(root/"calibration"/"manifest.json",{"checkpoint_hash":fingerprint(learner.snapshot()),"calibration_hash":array_hash(cal),"beta":0.})
         atomic_json(root/"summary.json",summary)
         atomic_json(root/"status.json",{"state":"completed"})
         return root,summary
