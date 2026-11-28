@@ -2,7 +2,7 @@ name: Optional native drift checks
 on:
   push:
     branches: [main]
-    paths: ['src/drift_adapters.py','src/sequential.py','tests/test_drift_adapters.py','.github/workflows/drift.yml']
+    paths: ['src/drift_adapters.py','src/native_stream.py','tests/test_native_stream.py','src/sequential.py','tests/test_drift_adapters.py','.github/workflows/drift.yml']
   workflow_dispatch:
 jobs:
   drift:
@@ -15,3 +15,4 @@ jobs:
           python-version: "3.11"
       - run: pip install numpy scipy scikit-learn river
       - run: python -m unittest discover -s tests -p test_drift_adapters.py -v
+      - run: python -m unittest discover -s tests -p test_native_stream.py -v

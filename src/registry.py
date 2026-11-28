@@ -754,3 +754,9 @@ replace_planned("stat.mdl","statistic",("scalar_sample",),"scalar",vs.mdl,note="
 replace_planned("obs.state_space_innovation","observable",("empirical_set",),"empirical_set",vs.state_space_innovation,note="Specified linear Gaussian model; ordered window whitened one-step innovations")
 register("repr.state_space_innovation","representation",("empirical_set",),"empirical_set",vs.state_space_innovation,note="Typed ordered-window transform; resets at window start")
 register("stat.vine_copula","statistic",("empirical_set",),"scalar",vs.vine_copula,note="Descriptive fitted C-vine mean log copula density")
+
+from .native_stream import NativeStream
+for name in NativeStream.MODES:
+    METHODS.pop("cluster."+name,None)
+    register("cluster."+name,"cluster",("vector",),"assignment",mode="online",note="Native River algorithm; finite numeric replay checkpoint, snapshot-local native IDs")
+    _optional("river","cluster."+name)
