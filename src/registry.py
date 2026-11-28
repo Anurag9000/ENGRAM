@@ -475,3 +475,7 @@ replace_planned("search.hyperband","search",("resource_levels",),"brackets",brac
 
 from .structural_calibration import upper_binomial
 register("structure.null_path_upper_bound","structure",("alarm_count","path_count","failure_probability"),"scalar",upper_binomial,note="Exact one-sided binomial upper confidence bound for independent null paths")
+
+from .hdp_gibbs import fit_hdp,hdp_window_gibbs
+register("offline.hdp_window_gibbs","cluster",("empirical_set",),"partition",hdp_window_gibbs,mode="offline",note="Collapsed CRF Gibbs with fixed index windows; no supplied domains")
+replace_planned("inference.hdp_inference","inference",("empirical_set",),"partition_posterior_sample",fit_hdp,note="Offline collapsed CRF Gibbs; customer and table dish conditionals")

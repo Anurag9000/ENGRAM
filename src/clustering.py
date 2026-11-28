@@ -29,6 +29,9 @@ def offline(name,x,**params):
     if name in ("dp_gibbs_offline","dp_split_merge_offline"):
         from . import collapsed_partition
         return getattr(collapsed_partition,name)(x,**params)
+    if name=="hdp_window_gibbs":
+        from .hdp_gibbs import hdp_window_gibbs
+        return hdp_window_gibbs(x,**params)
     if name in ("dec","idec"):
         from . import deep_baselines
         return getattr(deep_baselines,name)(x,**params)
