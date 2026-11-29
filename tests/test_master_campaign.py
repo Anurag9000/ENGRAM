@@ -21,3 +21,13 @@ class MasterCampaignTests(unittest.TestCase):
             self.assertEqual(result["counts"],{"completed":3})
             self.assertTrue((root/"job_ledger.csv").is_file())
             self.assertEqual(execute(root,sub)["counts"],{"completed":3})
+
+    def test_numeric_fixture_and_report(self):
+        from src.campaign_probe import probe_plan,run_probe
+        from src.campaign_results import aggregate_results
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)
+            self.assertIsNone(probe_plan("dist.l2"))
+            self.assertEqual(run_probe("dist.l2",p/"probe.json")["status"],"completed")
+            self.assertIsNotNone(probe_plan("cluster.dp_means"))
+            self.assertEqual(aggregate_results(p,[],p/"report")["result_records"],0)

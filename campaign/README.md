@@ -1,6 +1,6 @@
 # Master ENGRAM research campaign
 
-The tracked MASTER_JOBS.jsonl contains 5068 explicit outer jobs, generated against all 76 existing JSON configs, with paired screening seeds 42/43/44 and provisional confirmatory seeds 101–105. MASTER_SCOPE.json records counts. It includes training, frozen calibration/inference, historical reconstruction, sample/window/particle/detector runs, fixed-K/offline controls, structure and resource ablations, auxiliary training/inference, and existing search runners. Offline controls use bounded subsamples, not full-dataset results. Auxiliary training uses independent synthetic matrices, not claimed real pretrained-model training.
+The tracked MASTER_JOBS.jsonl contains 6868 explicit outer jobs, generated against all 76 existing JSON configs, with paired screening seeds 42/43/44 and provisional confirmatory seeds 101–105. MASTER_SCOPE.json records counts. It includes training, frozen calibration/inference, historical reconstruction, sample/window/particle/detector runs, fixed-K/offline controls, structure and resource ablations, auxiliary training/inference, and existing search runners. Offline controls use bounded subsamples, not full-dataset results. Auxiliary training uses independent synthetic matrices, not claimed real pretrained-model training.
 
 Run from repository root:
 
@@ -16,3 +16,10 @@ Use --stage to isolate a phase and --retry to retry failed or interrupted jobs i
 Confirmatory and final-test rows require explicit job IDs in a separately reviewed JSON approval file with a job_ids array, passed via --approvals along with --allow-real. Approve the training, calibration and development rows for selected confirmatory runs after screening; approve lock and final evaluation rows only after selection is frozen. Provisional confirmatory grid is not a claim that these candidates are winners. Official test is never used for promotion. The original expanded mixture, new independent holdout, full architecture/operator fidelity and unsupported composition work are explicit blocked items.
 
 Raw artifacts and per-attempt logs are under the runtime ledger; they are not tracked in Git. job_ledger.csv and progress.json reflect actual execution, not fabricated results. Each command writes its own outputs; report aggregates development metrics only. Training jobs already evaluate internally; separate calibration/development jobs intentionally test frozen inference independently. No large jobs have been launched merely by committing this plan.
+
+The expanded ledger also includes dataset preparation/extraction, bounded real DINO source and parameter geometry screens, per-auxiliary-encoder observable/fusion comparisons, and independent synthetic confirmatory candidates. Every typed training candidate receives separate frozen inference jobs. Registry fixture jobs are generated only for compatible numerical contracts; registry_ledger.csv identifies IDs without a supported fixture, not an implementation failure. Numeric fixture status does not certify method fidelity.
+
+    python run.py master-campaign --action report --ledger runs/master_campaign
+    python run.py master-campaign --action report --ledger runs/master_campaign --include-final-results
+
+The report indexes completed sample, offline, latent, temporal, detector, neural and search results, emits protocol-specific metric records and matched paired development contrasts, and keeps locked final results in a separate file. A retry of a failed or interrupted train attempts checkpoint continuation if a unique incomplete checkpoint is present. New attempts retain their own logs. Confirmatory synthetic jobs require approved IDs but no real-data flag.

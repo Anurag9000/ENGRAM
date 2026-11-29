@@ -28,6 +28,7 @@ from src.deep_image_experiment import run_deep_image
 from src.campaign import plan as plan_campaign,execute as execute_campaign
 from src.protocol_audit import audit_directory
 from src import master_campaign
+from src.campaign_probe import run_probe
 
 def config(path):
     return json.loads(Path(path).read_text()) if path else DEFAULT.copy()
@@ -69,6 +70,7 @@ def main():
     p=sub.add_parser("execute-campaign");p.add_argument("--ledger",required=True);p.add_argument("--max-jobs",type=int);p.add_argument("--retry",action="store_true")
     p=sub.add_parser("audit-protocols");p.add_argument("--configs",default="configs");p.add_argument("--out");p.add_argument("--prefix",type=int,default=12);p.add_argument("--suffix",type=int,default=6);p.add_argument("--strict",action="store_true")
     master_campaign.parser(sub.add_parser("master-campaign"))
+    p=sub.add_parser("master-method-probe");p.add_argument("--id",required=True);p.add_argument("--out",required=True)
     sub.add_parser("test")
     a=parser.parse_args()
     if a.command=="list": print(json.dumps([r for r in rows(a.family) if not a.status or r["status"]==a.status],indent=2))
@@ -77,6 +79,7 @@ def main():
         result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover("tests"))
         return 0 if result.wasSuccessful() else 1
     elif a.command=="master-campaign":return master_campaign.main(a)
+    elif a.command=="master-method-probe":print(json.dumps(run_probe(a.id,a.out),indent=2))
     elif a.command=="audit-protocols":
         result=audit_directory(a.configs,a.out,a.prefix,a.suffix);print(json.dumps(result,indent=2))
         if a.strict and result["counts"].get("failed"):return 1

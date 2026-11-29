@@ -9,6 +9,8 @@ from collections import Counter
 from pathlib import Path
 from .utils import atomic_json,fingerprint,environment
 from .provenance import code_identity
+from .campaign_probe import probe_plan
+from .campaign_results import aggregate_results
 
 ROOT=Path(__file__).resolve().parents[1]
 SPEC=ROOT/"campaign"/"MASTER_JOBS.jsonl"
@@ -43,10 +45,9 @@ def typed_rows():
     where the type contract and callable signature permit. Multi-view subset
     expansion uses the existing finite declared statistics.json grammar.
     """
-    from .registry import rows as registry_rows,availability
-    from .search import view_catalog,view_grid
+    from .registry import rows as registry_rows,resolve
+    from .search import view_catalog
     from .views import output_kind
-    from .experiments import validate
     reg=registry_rows();base=read(ROOT/"configs/multiview.json")
     spec=read(ROOT/"configs/statistics.json");space=spec["view_space"]
     distances=[r["id"] for r in reg if r["family"]=="distance"]
@@ -58,17 +59,22 @@ def typed_rows():
             expressions.append({"op":r["id"],"input":{"source":"embedding"}})
             expressions.append({"op":r["id"],"input":{"op":"outer","inputs":[{"source":"embedding"},{"source":"embedding"}]}})
     compatible,rejected=view_catalog({"expressions":expressions,"distances":distances},"identity")
-    out=[];n=0
+    out=[];n=0;seen=set()
+    def append(views,seed,stage):
+        nonlocal n
+        key=fingerprint([views,seed])
+        if key in seen:return
+        seen.add(key)
+        n+=1;id=f"V{n:07d}"
+        out.append({"id":id,"stage":stage,"command":"train","config":"configs/multiview.json",
+                   "patch":{"seed":seed,"views":views,"transforms":[],"eval.label_free_selection":True},
+                   "params":{},"algorithm":"","gate":"none","deps":[],"note":"Typed finite candidate; subject to observed domain checks."})
+        out.append({"id":id+"C","stage":stage,"command":"calibrate","config":"","patch":{},"params":{},"algorithm":"",
+                    "gate":"none","deps":[id],"note":"Frozen calibration"})
+        out.append({"id":id+"E","stage":stage,"command":"evaluate","config":"","patch":{},"params":{},"algorithm":"",
+                    "gate":"none","deps":[id,id+"C"],"note":"Frozen development inference"})
     for v in compatible:
-        # Validate actual configured method signatures, and a deterministic
-        # pointwise feature probe before committing an executable trial.
-        for seed in (42,43,44):
-            n+=1
-            cfg=copy.deepcopy(base);cfg.update(seed=seed,views=[v],transforms=[])
-            row={"id":f"V{n:07d}","stage":"typed_single_view","command":"train","config":"configs/multiview.json",
-                 "patch":{"seed":seed,"views":[v],"transforms":[]},"params":{},"algorithm":"","gate":"none","deps":[],
-                 "note":"Typed single-view screen; runtime domain failures recorded."}
-            out.append(row)
+        for seed in (42,43,44):append([v],seed,"typed_single_view")
     # Exhaust the finite original declared view catalog for subset sizes 1–4.
     # Explicit unique-expression rule; no all-registry Cartesian explosion.
     from itertools import combinations
@@ -77,9 +83,7 @@ def typed_rows():
         for subset in combinations(c,order):
             if len({fingerprint(v["expression"]) for v in subset})!=order:continue
             for seed in (42,43,44):
-                n+=1;out.append({"id":f"V{n:07d}","stage":"typed_multiview","command":"train","config":"configs/multiview.json",
-                  "patch":{"seed":seed,"views":list(subset),"transforms":[]},"params":{},"algorithm":"","gate":"none","deps":[],
-                  "note":"Finite original view grammar, no arbitrary higher-order claim."})
+                append(list(subset),seed,"typed_multiview")
     return out,reg,rejected
 
 def state_path(root,id):return root/"state"/(id+".json")
@@ -94,16 +98,35 @@ def initialize(root,include_typed=True):
         m=read(p)
         if m["code_hash"]!=code_identity() or m["spec_hash"]!=fingerprint(jobs()) or m["typed"]!=include_typed:
             raise ValueError("Campaign code/spec/typed setting changed; use a new ledger")
-        return read(root/"jobs.json")
+        rows=read(root/"jobs.json")
+        if fingerprint(rows)!=m["jobs_hash"]:raise ValueError("Runtime job ledger changed")
+        return rows
     rows=validate_jobs(jobs())
     from .registry import rows as registry_rows
     reg=registry_rows();rejected=[]
     if include_typed:
         extra,reg,rejected=typed_rows();rows+=extra
+    # Each registry entry gets an explicit integration record. Numeric fixture
+    # jobs are added only when a callable and a typed fixture are available.
+    probes=[];inventory=[]
+    for i,r in enumerate(reg):
+        reason=probe_plan(r["id"])
+        probe_id=None
+        if reason is None:
+            probe_id=f"M{i+1:04d}"
+            probes.append({"id":probe_id,"stage":"method_fixture","command":"method-probe","config":"",
+                "patch":{"method":r["id"]},"params":{},"algorithm":"","gate":"none","deps":[],
+                "note":"Finite numeric fixture; not original-paper fidelity."})
+        inventory.append({**r,"fixture_job":probe_id,"fixture_not_scheduled_reason":reason})
+    rows=probes+rows
+    reg=inventory
     # Report runs only after training/search rows, even dynamically generated.
     rows=validate_jobs([r for r in rows if r["command"]!="report"]+[r for r in rows if r["command"]=="report"])
     atomic_json(root/"jobs.json",rows)
     atomic_json(root/"registry_inventory.json",reg)
+    with (root/"registry_ledger.csv").open("w",newline="") as f:
+        w=csv.writer(f);w.writerow(["id","family","mode","availability","fixture_job","reason"])
+        for r in reg:w.writerow([r["id"],r["family"],r["mode"],r["availability"],r["fixture_job"],r["fixture_not_scheduled_reason"]])
     atomic_json(root/"typed_rejections.json",rejected)
     atomic_json(p,{"schema":1,"code_hash":code_identity(),"spec_hash":fingerprint(jobs()),"jobs_hash":fingerprint(rows),
                    "typed":include_typed,"environment":environment(),"scope":read(SCOPE),
@@ -133,6 +156,8 @@ def prepare_command(row,attempt,root,allow_download=False,device=None):
         args += ["evaluate" if cmd=="test-evaluate" else cmd,"--run",run]
         if cmd in ("evaluate","test-evaluate"):args+=["--split","test" if cmd=="test-evaluate" else "development"]
         return args,None
+    if cmd=="method-probe":
+        return args+["master-method-probe","--id",row["patch"]["method"],"--out",str(attempt/"method_result.json")],None
     if cmd in ("test","coverage","audit-protocols"):
         args += [cmd]
         if cmd=="audit-protocols":args+=["--out",str(attempt/"protocol_audit.json"),"--strict"]
@@ -182,9 +207,10 @@ def prepare_command(row,attempt,root,allow_download=False,device=None):
     p=attempt/"config.json";atomic_json(p,cfg)
     args += [cmd,"--config",str(p)]
     if cmd=="plan-campaign":args+=["--out",str(attempt/"planned")]
+    if cmd=="extract":args+=["--split",row["params"]["split"]]
     if row["algorithm"]:args+=["--algorithm",row["algorithm"]]
-    if row["params"]:args+=["--params",json.dumps(row["params"])]
-    if allow_download and cmd in ("train","deep-image"):args+=["--allow-download"]
+    if row["params"] and cmd!="extract":args+=["--params",json.dumps(row["params"])]
+    if allow_download and cmd in ("train","deep-image","prepare","extract"):args+=["--allow-download"]
     return args,cfg
 
 def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=False,
@@ -201,25 +227,46 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
             if max_jobs is not None and executed>=max_jobs:break
             if stage and row["stage"]!=stage:continue
             s=state(root,row);status=s["status"];id=row["id"];cmd=row["command"]
-            if cmd=="blocked" or status=="completed" or status in ("failed","running") and not retry:continue
+            if cmd=="blocked" or status=="completed" and cmd!="report" or status in ("failed","running","unavailable","rejected") and not retry:continue
             if row["gate"]=="real" and not allow_real:continue
             if row["gate"] in ("confirm","final") and (not allow_real or id not in approved):continue
+            if row["gate"]=="confirm_synthetic" and id not in approved:continue
             if any(state(root,{"id":i,"command":""})["status"]!="completed" for i in row["deps"]):continue
+            if cmd=="report":
+                # Regenerate only when the set of completed nonreport jobs changes.
+                signature=fingerprint([(r["id"],state(root,r).get("attempts",0)) for r in rows if r["command"]!="report" and state(root,r)["status"]=="completed"])
+                if status=="completed" and s.get("input_signature")==signature:continue
+            else:signature=None
+            previous=s
             attempt=root/"attempts"/id/str(s.get("attempts",0)+1);attempt.mkdir(parents=True,exist_ok=False)
             s={"status":"running","attempts":s.get("attempts",0)+1,"attempt":str(attempt),"started":time.time()};save(root,row,s)
             try:
                 args,cfg=prepare_command(row,attempt,root,allow_download,device)
+                if cmd=="train" and retry and previous.get("attempt"):
+                    candidates=[p.parent for p in Path(previous["attempt"]).joinpath("runs").rglob("checkpoint.json")
+                                if (p.parent/"status.json").exists() and read(p.parent/"status.json")["state"]!="completed"]
+                    if len(candidates)==1:
+                        s["resumed_run"]=str(candidates[0]);args=[sys.executable,str(ROOT/"run.py"),"resume","--run",str(candidates[0])]
                 s["args"]=args;save(root,row,s)
                 with (attempt/"stdout.log").open("w") as stdout,(attempt/"stderr.log").open("w") as stderr:
                     proc=subprocess.run(args,cwd=ROOT,stdout=stdout,stderr=stderr,check=False)
                 s["returncode"]=proc.returncode
                 if proc.returncode:raise RuntimeError("Child command exited "+str(proc.returncode))
+                if cmd=="method-probe":
+                    result=read(attempt/"method_result.json")
+                    if result["status"]!="completed":
+                        s["status"]=result["status"];s["reason"]=result.get("reason","");s["ended"]=time.time();save(root,row,s);executed+=1
+                        print(id,row["stage"],s["status"],flush=True);continue
                 if cmd=="train":
-                    dirs=[p.parent for p in (attempt/"runs").rglob("checkpoint.json")
+                    scan=Path(s["resumed_run"]) if "resumed_run" in s else attempt/"runs"
+                    dirs=[p.parent for p in scan.rglob("checkpoint.json")
                           if (p.parent/"status.json").exists() and read(p.parent/"status.json")["state"]=="completed"]
                     if len(dirs)!=1:raise ValueError("Expected exactly one completed training checkpoint")
                     s["run"]=str(dirs[0])
                 elif cmd in ("calibrate","evaluate","lock","test-evaluate"):s["run"]=state(root,{"id":row["deps"][0],"command":""})["run"]
+                if cmd=="report":
+                    aggregate_results(root,rows,attempt/"report")
+                    s["input_signature"]=signature
                 s["artifacts"]=[str(p.relative_to(attempt)) for p in sorted(attempt.rglob("*.json"))]
                 s["status"]="completed"
             except Exception as e:s["status"]="failed";s["reason"]=repr(e)
@@ -234,13 +281,16 @@ def main(args):
     if args.action=="run":
         if args.max_jobs is not None and args.max_jobs<1:raise ValueError("Positive max jobs required")
         result=execute(root,rows,args.max_jobs,args.stage,args.allow_real,args.allow_download,args.approvals,args.retry,args.device)
+    elif args.action=="report":
+        result=aggregate_results(root,rows,root/"reports",include_final=args.include_final_results)
     else:result=summarize(root,rows)
     print(json.dumps(result,indent=2))
     return int(args.action=="run" and result["counts"].get("failed",0)>0)
 
 def parser(p):
     p.add_argument("--ledger",default="runs/master_campaign")
-    p.add_argument("--action",choices=["plan","run","status"],default="plan")
+    p.add_argument("--action",choices=["plan","run","status","report"],default="plan")
+    p.add_argument("--include-final-results",action="store_true",help="Explicitly include already completed locked final evaluations in separate report file")
     p.add_argument("--static-only",action="store_true",help="Omit generated typed views; use a separate ledger")
     p.add_argument("--max-jobs",type=int);p.add_argument("--stage")
     p.add_argument("--allow-real",action="store_true");p.add_argument("--allow-download",action="store_true")

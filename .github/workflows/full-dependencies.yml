@@ -27,3 +27,13 @@ jobs:
       - run: python run.py test
 
       - run: python run.py audit-protocols --out runs/protocol_audit.json
+
+      - run: python run.py master-campaign --action plan --ledger runs/master_campaign_ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: master-campaign-plan
+          path: |
+            runs/master_campaign_ci/progress.json
+            runs/master_campaign_ci/job_ledger.csv
+            runs/master_campaign_ci/registry_ledger.csv
+            runs/master_campaign_ci/typed_rejections.json
