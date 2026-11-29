@@ -1,0 +1,23 @@
+import unittest,tempfile
+from pathlib import Path
+from src.master_campaign import jobs,validate_jobs,initialize,execute,summarize,resolve_config,ROOT
+
+class MasterCampaignTests(unittest.TestCase):
+    def test_manifest_integrity(self):
+        rows=validate_jobs(jobs())
+        self.assertGreater(len(rows),1000)
+        self.assertTrue(any(r["gate"]=="final" for r in rows))
+        self.assertTrue(all(r["deps"] for r in rows if r["command"]=="test-evaluate"))
+        self.assertEqual(len(set(r["id"] for r in rows)),len(rows))
+        for r in rows:
+            if r["config"]:resolve_config(r)
+    def test_static_plan_and_small_execution(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);rows=initialize(root,False)
+            # Select one small training and its standalone inference jobs.
+            t=next(r for r in rows if r["command"]=="train" and r["gate"]=="none" and not r["deps"])
+            sub=[t]+[r for r in rows if r["command"] in ("calibrate","evaluate") and t["id"] in r["deps"]]
+            result=execute(root,sub)
+            self.assertEqual(result["counts"],{"completed":3})
+            self.assertTrue((root/"job_ledger.csv").is_file())
+            self.assertEqual(execute(root,sub)["counts"],{"completed":3})

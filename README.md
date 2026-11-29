@@ -233,3 +233,7 @@ The ledger explicitly counts nominal, scanned, unscanned, rejected, unavailable,
     python run.py audit-protocols --out runs/protocol_audit.json --strict
 
 Checks the available synthetic identity-model sample-stream configs for pure repeated predictions, numeric state budgets and exact checkpoint continuation on a declared short prefix. External model/data configs and separate runners are explicitly not exercised. The full-dependency CI records the audit results, separately from unit tests.
+
+### Master research campaign
+
+See [campaign/README.md](campaign/README.md) and the committed job ledger. Use `python run.py master-campaign --action plan` to generate the runtime ledger, then `--action run` to execute it with explicit real-data and final-test gates.

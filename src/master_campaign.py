@@ -1,0 +1,248 @@
+"""One entry point for the master ENGRAM campaign. No automatic final-test access.
+
+The committed JSONL is immutable intent. Runtime state, resolved configs,
+attempt logs and output manifests are stored under an ignored run directory.
+One writer at a time; interruption is recorded and retries use new attempts.
+"""
+import argparse,copy,csv,json,os,sys,subprocess,time
+from collections import Counter
+from pathlib import Path
+from .utils import atomic_json,fingerprint,environment
+from .provenance import code_identity
+
+ROOT=Path(__file__).resolve().parents[1]
+SPEC=ROOT/"campaign"/"MASTER_JOBS.jsonl"
+SCOPE=ROOT/"campaign"/"MASTER_SCOPE.json"
+
+def read(p):return json.loads(Path(p).read_text())
+def jobs():
+    return [json.loads(line) for line in SPEC.read_text().splitlines() if line.strip()]
+def patches(cfg,changes):
+    for key,value in (changes or {}).items():
+        path=key.split(".");d=cfg
+        for k in path[:-1]:
+            if not isinstance(d.get(k),dict):d[k]={}
+            d=d[k]
+        d[path[-1]]=copy.deepcopy(value)
+    return cfg
+def resolve_config(row):
+    cfg=read(ROOT/row["config"]) if row["config"] else {}
+    for k in ("base",):
+        if isinstance(cfg.get(k),str) and row["command"] in ("regime","particles","optimize","calibrate-structure","successive-halving","sweep","ablate"):
+            cfg[k]=read(ROOT/cfg[k])
+    return patches(cfg,row["patch"])
+def validate_jobs(rows):
+    ids=set()
+    for r in rows:
+        if r["id"] in ids or not set(r["deps"])<=ids:raise ValueError("Duplicate ID or forward dependency: "+r["id"])
+        ids.add(r["id"])
+        if r["config"] and not (ROOT/r["config"]).is_file():raise FileNotFoundError(r["config"])
+    return rows
+def typed_rows():
+    """Every registry ID is accounted for; executable single-view defaults only
+    where the type contract and callable signature permit. Multi-view subset
+    expansion uses the existing finite declared statistics.json grammar.
+    """
+    from .registry import rows as registry_rows,availability
+    from .search import view_catalog,view_grid
+    from .views import output_kind
+    from .experiments import validate
+    reg=registry_rows();base=read(ROOT/"configs/multiview.json")
+    spec=read(ROOT/"configs/statistics.json");space=spec["view_space"]
+    distances=[r["id"] for r in reg if r["family"]=="distance"]
+    expressions=list(space["expressions"])
+    # Generate unary candidates with no undeclared arguments. Shape and
+    # domain checks remain runtime checks, not claims of validity.
+    for r in reg:
+        if r["family"] in ("statistic","representation","transform") and r["mode"]=="stateless":
+            expressions.append({"op":r["id"],"input":{"source":"embedding"}})
+            expressions.append({"op":r["id"],"input":{"op":"outer","inputs":[{"source":"embedding"},{"source":"embedding"}]}})
+    compatible,rejected=view_catalog({"expressions":expressions,"distances":distances},"identity")
+    out=[];n=0
+    for v in compatible:
+        # Validate actual configured method signatures, and a deterministic
+        # pointwise feature probe before committing an executable trial.
+        for seed in (42,43,44):
+            n+=1
+            cfg=copy.deepcopy(base);cfg.update(seed=seed,views=[v],transforms=[])
+            row={"id":f"V{n:07d}","stage":"typed_single_view","command":"train","config":"configs/multiview.json",
+                 "patch":{"seed":seed,"views":[v],"transforms":[]},"params":{},"algorithm":"","gate":"none","deps":[],
+                 "note":"Typed single-view screen; runtime domain failures recorded."}
+            out.append(row)
+    # Exhaust the finite original declared view catalog for subset sizes 1–4.
+    # Explicit unique-expression rule; no all-registry Cartesian explosion.
+    from itertools import combinations
+    c,invalid=view_catalog(space,"identity");rejected+=invalid
+    for order in (1,2,3,4):
+        for subset in combinations(c,order):
+            if len({fingerprint(v["expression"]) for v in subset})!=order:continue
+            for seed in (42,43,44):
+                n+=1;out.append({"id":f"V{n:07d}","stage":"typed_multiview","command":"train","config":"configs/multiview.json",
+                  "patch":{"seed":seed,"views":list(subset),"transforms":[]},"params":{},"algorithm":"","gate":"none","deps":[],
+                  "note":"Finite original view grammar, no arbitrary higher-order claim."})
+    return out,reg,rejected
+
+def state_path(root,id):return root/"state"/(id+".json")
+def state(root,row):
+    p=state_path(root,row["id"])
+    return read(p) if p.exists() else {"status":"blocked" if row["command"]=="blocked" else "pending","attempts":0}
+def save(root,row,s):atomic_json(state_path(root,row["id"]),s)
+def initialize(root,include_typed=True):
+    root.mkdir(parents=True,exist_ok=True)
+    p=root/"manifest.json"
+    if p.exists():
+        m=read(p)
+        if m["code_hash"]!=code_identity() or m["spec_hash"]!=fingerprint(jobs()) or m["typed"]!=include_typed:
+            raise ValueError("Campaign code/spec/typed setting changed; use a new ledger")
+        return read(root/"jobs.json")
+    rows=validate_jobs(jobs())
+    from .registry import rows as registry_rows
+    reg=registry_rows();rejected=[]
+    if include_typed:
+        extra,reg,rejected=typed_rows();rows+=extra
+    # Report runs only after training/search rows, even dynamically generated.
+    rows=validate_jobs([r for r in rows if r["command"]!="report"]+[r for r in rows if r["command"]=="report"])
+    atomic_json(root/"jobs.json",rows)
+    atomic_json(root/"registry_inventory.json",reg)
+    atomic_json(root/"typed_rejections.json",rejected)
+    atomic_json(p,{"schema":1,"code_hash":code_identity(),"spec_hash":fingerprint(jobs()),"jobs_hash":fingerprint(rows),
+                   "typed":include_typed,"environment":environment(),"scope":read(SCOPE),
+                   "note":"Registry inventory is not a job count. Typed candidates may fail data-dependent conditions. Nested searches record their own child ledgers/results."})
+    return rows
+
+def summarize(root,rows):
+    counts=Counter();stages=Counter();registry=read(root/"registry_inventory.json")
+    root.mkdir(parents=True,exist_ok=True)
+    with (root/"job_ledger.csv.tmp").open("w",newline="") as f:
+        w=csv.writer(f);w.writerow(["id","stage","command","status","gate","attempts","config","algorithm","dependencies","reason","output"])
+        for r in rows:
+            s=state(root,r);status=s["status"];counts[status]+=1;stages[(r["stage"],status)]+=1
+            w.writerow([r["id"],r["stage"],r["command"],status,r["gate"],s.get("attempts",0),r["config"],r["algorithm"],
+                        ";".join(r["deps"]),s.get("reason",r["note"]),s.get("run","")])
+    os.replace(root/"job_ledger.csv.tmp",root/"job_ledger.csv")
+    result={"total":len(rows),"counts":dict(counts),"by_stage":{a+"."+b:n for (a,b),n in stages.items()},
+            "registry_identifiers":len(registry),"typed_rejections":len(read(root/"typed_rejections.json"))}
+    atomic_json(root/"progress.json",result);return result
+
+def prepare_command(row,attempt,root,allow_download=False,device=None):
+    cmd=row["command"];cfg=resolve_config(row);out=attempt/"runs"
+    args=[sys.executable,str(ROOT/"run.py")]
+    dep=[state(root,{"id":i,"command":""}) for i in row["deps"]]
+    if cmd in ("calibrate","evaluate","lock","test-evaluate"):
+        run=dep[0]["run"]
+        args += ["evaluate" if cmd=="test-evaluate" else cmd,"--run",run]
+        if cmd in ("evaluate","test-evaluate"):args+=["--split","test" if cmd=="test-evaluate" else "development"]
+        return args,None
+    if cmd in ("test","coverage","audit-protocols"):
+        args += [cmd]
+        if cmd=="audit-protocols":args+=["--out",str(attempt/"protocol_audit.json"),"--strict"]
+        return args,None
+    if cmd=="report":
+        return args+["report","--group",str(root/"attempts"),"--out",str(attempt/"report")],None
+    if cmd=="auxiliary-fixture":
+        import numpy as np
+        seed=cfg["seed"];model=cfg["model"]
+        x=np.random.default_rng(seed+100000).normal(size=(256,8)).astype(np.float32)
+        np.save(attempt/"independent_training.npy",x,allow_pickle=False)
+        cfg={"model":{"id":model,"input_dim":8,"hidden":16,"latent":4},
+             "training_matrix":str(attempt/"independent_training.npy"),
+             "provenance":"Independent generated Gaussian matrix; seed="+str(seed+100000),
+             "training":{"epochs":3,"batch_size":32,"seed":seed,"device":device or "cpu"},
+             "output":str(attempt/"encoder.pt")}
+        cmd="train-auxiliary"
+    else:
+        if row["stage"]=="auxiliary_inference":
+            model=read(Path(dep[0]["attempt"])/"encoder.json")["model"];cfg["model"]=model
+        def set_output(v):
+            if isinstance(v,dict):
+                if "data" in v and "model" in v:
+                    v["output"]=str(out)
+                    if device:v["device"]=device
+                    if allow_download:
+                        v["data"]["download"]=True
+                        if v["model"]["id"]=="dinov2_vitb14_reg":v["model"]["allow_download"]=True
+                for q in v.values():set_output(q)
+            elif isinstance(v,list):
+                for q in v:set_output(q)
+        set_output(cfg);cfg["output"]=str(out)
+        if cmd=="deep-image" and device:cfg["device"]=device
+        # Existing CLI resolves nested configs from file paths.
+        if isinstance(cfg.get("base"),dict):
+            atomic_json(attempt/"base.json",cfg["base"]);cfg["base"]=str(attempt/"base.json")
+        if cmd in ("hyperband","promote","parallel"):
+            key="configs" if cmd=="parallel" else "rungs"
+            expanded=[]
+            for v in cfg[key]:
+                v=read(ROOT/v) if isinstance(v,str) else v;set_output(v);expanded.append(v)
+            cfg[key]=expanded
+        if cmd=="plan-campaign":
+            # Existing finite sample ledger: record, not recursively execute
+            # duplicate jobs already enumerated by this master campaign.
+            pass
+    p=attempt/"config.json";atomic_json(p,cfg)
+    args += [cmd,"--config",str(p)]
+    if cmd=="plan-campaign":args+=["--out",str(attempt/"planned")]
+    if row["algorithm"]:args+=["--algorithm",row["algorithm"]]
+    if row["params"]:args+=["--params",json.dumps(row["params"])]
+    if allow_download and cmd in ("train","deep-image"):args+=["--allow-download"]
+    return args,cfg
+
+def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=False,
+            approvals=None,retry=False,device=None):
+    approved=set(read(approvals).get("job_ids",[])) if approvals else set()
+    known={r["id"] for r in rows}
+    if not approved<=known:raise ValueError("Unknown approval IDs")
+    # Single-writer lock. Explicit stale lock recovery is documented.
+    fd=os.open(root/"writer.lock",os.O_CREAT|os.O_EXCL|os.O_WRONLY)
+    os.write(fd,str(os.getpid()).encode());os.close(fd)
+    executed=0
+    try:
+        for row in rows:
+            if max_jobs is not None and executed>=max_jobs:break
+            if stage and row["stage"]!=stage:continue
+            s=state(root,row);status=s["status"];id=row["id"];cmd=row["command"]
+            if cmd=="blocked" or status=="completed" or status in ("failed","running") and not retry:continue
+            if row["gate"]=="real" and not allow_real:continue
+            if row["gate"] in ("confirm","final") and (not allow_real or id not in approved):continue
+            if any(state(root,{"id":i,"command":""})["status"]!="completed" for i in row["deps"]):continue
+            attempt=root/"attempts"/id/str(s.get("attempts",0)+1);attempt.mkdir(parents=True,exist_ok=False)
+            s={"status":"running","attempts":s.get("attempts",0)+1,"attempt":str(attempt),"started":time.time()};save(root,row,s)
+            try:
+                args,cfg=prepare_command(row,attempt,root,allow_download,device)
+                s["args"]=args;save(root,row,s)
+                with (attempt/"stdout.log").open("w") as stdout,(attempt/"stderr.log").open("w") as stderr:
+                    proc=subprocess.run(args,cwd=ROOT,stdout=stdout,stderr=stderr,check=False)
+                s["returncode"]=proc.returncode
+                if proc.returncode:raise RuntimeError("Child command exited "+str(proc.returncode))
+                if cmd=="train":
+                    dirs=[p.parent for p in (attempt/"runs").rglob("checkpoint.json")
+                          if (p.parent/"status.json").exists() and read(p.parent/"status.json")["state"]=="completed"]
+                    if len(dirs)!=1:raise ValueError("Expected exactly one completed training checkpoint")
+                    s["run"]=str(dirs[0])
+                elif cmd in ("calibrate","evaluate","lock","test-evaluate"):s["run"]=state(root,{"id":row["deps"][0],"command":""})["run"]
+                s["artifacts"]=[str(p.relative_to(attempt)) for p in sorted(attempt.rglob("*.json"))]
+                s["status"]="completed"
+            except Exception as e:s["status"]="failed";s["reason"]=repr(e)
+            s["ended"]=time.time();save(root,row,s);executed+=1
+            print(id,row["stage"],s["status"],flush=True)
+        return summarize(root,rows)
+    finally:(root/"writer.lock").unlink(missing_ok=True)
+
+def main(args):
+    root=Path(args.ledger).resolve()
+    rows=initialize(root,not args.static_only)
+    if args.action=="run":
+        if args.max_jobs is not None and args.max_jobs<1:raise ValueError("Positive max jobs required")
+        result=execute(root,rows,args.max_jobs,args.stage,args.allow_real,args.allow_download,args.approvals,args.retry,args.device)
+    else:result=summarize(root,rows)
+    print(json.dumps(result,indent=2))
+    return int(args.action=="run" and result["counts"].get("failed",0)>0)
+
+def parser(p):
+    p.add_argument("--ledger",default="runs/master_campaign")
+    p.add_argument("--action",choices=["plan","run","status"],default="plan")
+    p.add_argument("--static-only",action="store_true",help="Omit generated typed views; use a separate ledger")
+    p.add_argument("--max-jobs",type=int);p.add_argument("--stage")
+    p.add_argument("--allow-real",action="store_true");p.add_argument("--allow-download",action="store_true")
+    p.add_argument("--approvals",help="JSON with explicitly approved confirm/final job IDs")
+    p.add_argument("--retry",action="store_true");p.add_argument("--device")

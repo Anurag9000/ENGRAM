@@ -1,0 +1,18 @@
+# Master ENGRAM research campaign
+
+The tracked MASTER_JOBS.jsonl contains 5068 explicit outer jobs, generated against all 76 existing JSON configs, with paired screening seeds 42/43/44 and provisional confirmatory seeds 101–105. MASTER_SCOPE.json records counts. It includes training, frozen calibration/inference, historical reconstruction, sample/window/particle/detector runs, fixed-K/offline controls, structure and resource ablations, auxiliary training/inference, and existing search runners. Offline controls use bounded subsamples, not full-dataset results. Auxiliary training uses independent synthetic matrices, not claimed real pretrained-model training.
+
+Run from repository root:
+
+    python run.py master-campaign --action plan --ledger runs/master_campaign
+    python run.py master-campaign --action run --ledger runs/master_campaign --max-jobs 10
+    python run.py master-campaign --action run --ledger runs/master_campaign --allow-real --allow-download
+    python run.py master-campaign --action status --ledger runs/master_campaign
+
+Planning adds typed single-view candidates and all 1–4-view combinations from the finite existing statistics grammar, a full registry inventory and rejection log. Use --static-only consistently with a separate ledger to omit that expansion. This is not all mathematically possible recursive compositions. Runtime domain incompatibilities and missing resources fail with logs; unfinished integration is represented by blocked rows. Nested search jobs have their own child outputs and are not counted as individual inner jobs in the outer total. Existing broad sweep configurations are kept as separate search jobs, not assumed scientifically independent of overlapping explicit jobs.
+
+Use --stage to isolate a phase and --retry to retry failed or interrupted jobs in new directories. A stale writer.lock after a killed process must be manually removed only after verifying no executor is active. No multi-writer or distributed scheduler is claimed. A code change requires a new ledger. Use --device cpu or --device cuda:0 to override where supported. CORe50 requires locally provisioned files. Real-data jobs are disabled until --allow-real, downloads until --allow-download.
+
+Confirmatory and final-test rows require explicit job IDs in a separately reviewed JSON approval file with a job_ids array, passed via --approvals along with --allow-real. Approve the training, calibration and development rows for selected confirmatory runs after screening; approve lock and final evaluation rows only after selection is frozen. Provisional confirmatory grid is not a claim that these candidates are winners. Official test is never used for promotion. The original expanded mixture, new independent holdout, full architecture/operator fidelity and unsupported composition work are explicit blocked items.
+
+Raw artifacts and per-attempt logs are under the runtime ledger; they are not tracked in Git. job_ledger.csv and progress.json reflect actual execution, not fabricated results. Each command writes its own outputs; report aggregates development metrics only. Training jobs already evaluate internally; separate calibration/development jobs intentionally test frozen inference independently. No large jobs have been launched merely by committing this plan.
