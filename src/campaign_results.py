@@ -28,7 +28,7 @@ def aggregate_results(root,rows,out,include_final=False):
         s=read(state);cmd=row["command"]
         if s["status"]!="completed":
             failures.append({"id":row["id"],"stage":row["stage"],"status":s["status"],"reason":s.get("reason","")});continue
-        if cmd=="report":continue
+        if cmd=="report" or row.get("canonical_job"):continue
         attempt=Path(s["attempt"]);run=Path(s["run"]) if s.get("run") else None
         candidates=[]
         if cmd=="train" and run:candidates=[run/"summary.json"]
@@ -58,7 +58,8 @@ def aggregate_results(root,rows,out,include_final=False):
                     q=d["label_free_selection"]
                     selection.append({"job_id":row["id"],"data_hash":mf["data_hash"],"split_hash":fingerprint(mf["split_hashes"]),
                       "model_hash":mf["model_hash"],"relative_mse":q.get("relative_mse"),"coverage":q.get("coverage"),
-                      "state_bytes":d.get("state_bytes_estimate"),"latency":d.get("stream_latency_s")})
+                      "state_bytes":d.get("state_bytes_estimate"),"latency":d.get("learner_latency_s",d.get("stream_latency_s")),
+                      "extraction_latency":d.get("extraction_latency_s"),"cache_hits":d.get("observation_bank",{}).get("hits")})
                 if "development.semantic.accuracy" in flat:
                     # Comparisons require the same data/splits/model within each seed.
                     seed=cfg["seed"];study=fingerprint([cfg["data"],cfg["stream"],cfg["model"],cfg["transforms"],cfg.get("views")])
@@ -84,7 +85,8 @@ def aggregate_results(root,rows,out,include_final=False):
     evidence=defaultdict(list)
     for r in rows:
         p=root/"state"/(r["id"]+".json")
-        state=read(p) if p.exists() else {"status":r.get("preflight_status","blocked" if r["command"]=="blocked" else "pending")}
-        for h in r.get("hypotheses",[]):evidence[h].append({"job":r["id"],"status":state["status"],"stage":r["stage"],"run":state.get("run")})
+        from .master_campaign import state as job_state
+        state=job_state(root,r)
+        for h in r.get("hypotheses",[]):evidence[h].append({"job":r["id"],"status":state["status"],"stage":r["stage"],"run":state.get("run"),"evidence_tier":r.get("evidence_tier"),"canonical_job":r.get("canonical_job")})
     atomic_json(out/"evidence_ledger.json",{"hypotheses":dict(evidence),"note":"Execution status and evidence pointers only; completion does not prove a scientific hypothesis."})
     atomic_json(out/"campaign_summary.json",result);return result

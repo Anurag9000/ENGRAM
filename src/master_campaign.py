@@ -174,7 +174,13 @@ def window_expansion(reg):
 def state_path(root,id):return root/"state"/(id+".json")
 def state(root,row):
     p=state_path(root,row["id"])
-    return read(p) if p.exists() else {"status":row.get("preflight_status","blocked" if row["command"]=="blocked" else "pending"),"reason":row.get("preflight_reason",""),"attempts":0}
+    if p.exists():return read(p)
+    if row.get("canonical_job"):
+        original=state_path(root,row["canonical_job"])
+        if original.exists() and read(original)["status"]=="completed":
+            return {**read(original),"attempts":0,"reused_from":row["canonical_job"]}
+        return {"status":"deduplicated","reason":"Exact config reuse: "+row["canonical_job"],"attempts":0}
+    return {"status":row.get("preflight_status","blocked" if row["command"]=="blocked" else "pending"),"reason":row.get("preflight_reason",""),"attempts":0}
 def save(root,row,s):atomic_json(state_path(root,row["id"]),s)
 def initialize(root,include_typed=True,suite="ultra"):
     if suite in ("followup","replication"):
@@ -228,6 +234,9 @@ def initialize(root,include_typed=True,suite="ultra"):
     # Report runs only after training/search rows, even dynamically generated.
     rows=validate_jobs([r for r in rows if r["command"]!="report"]+[r for r in rows if r["command"]=="report"])
     reg=preflight_rows(rows,reg)
+    if suite=="ultra":
+        from .ultra_campaign import canonicalize
+        atomic_json(root/"equivalent_jobs.json",canonicalize(rows))
     atomic_json(root/"jobs.json",rows)
     atomic_json(root/"registry_inventory.json",reg)
     with (root/"registry_ledger.csv").open("w",newline="") as f:
@@ -310,15 +319,17 @@ def summarize(root,rows):
     counts=Counter();stages=Counter();registry=read(root/"registry_inventory.json")
     root.mkdir(parents=True,exist_ok=True)
     with (root/"job_ledger.csv.tmp").open("w",newline="") as f:
-        w=csv.writer(f);w.writerow(["id","stage","command","status","gate","attempts","config","algorithm","dependencies","reason","output"])
+        w=csv.writer(f);w.writerow(["id","stage","command","status","gate","attempts","config","algorithm","dependencies","reason","output","canonical_job","evidence_tier","replication_group"])
         for r in rows:
             s=state(root,r);status=s["status"];counts[status]+=1;stages[(r["stage"],status)]+=1
             w.writerow([r["id"],r["stage"],r["command"],status,r["gate"],s.get("attempts",0),r["config"],r["algorithm"],
-                        ";".join(r["deps"]),s.get("reason",r["note"]),s.get("run","")])
+                        ";".join(r["deps"]),s.get("reason",r["note"]),s.get("run",""),r.get("canonical_job",""),r.get("evidence_tier",""),r.get("replication_group","")])
     os.replace(root/"job_ledger.csv.tmp",root/"job_ledger.csv")
     result={"total":len(rows),"counts":dict(counts),"by_stage":{a+"."+b:n for (a,b),n in stages.items()},
             "registry_identifiers":len(registry),"registry_ids_with_linked_jobs":sum(r.get("linked_job_count",0)>0 for r in registry),
-            "typed_rejections":len(read(root/"typed_rejections.json"))}
+            "typed_rejections":len(read(root/"typed_rejections.json")),
+            "exact_reuse_entries":sum(bool(r.get("canonical_job")) for r in rows),
+            "independent_launch_entries":sum(not r.get("canonical_job") and r["command"]!="blocked" for r in rows)}
     atomic_json(root/"progress.json",result);return result
 
 def prepare_command(row,attempt,root,allow_download=False,device=None):
@@ -406,6 +417,7 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
             if max_jobs is not None and executed>=max_jobs:break
             if stage and row["stage"]!=stage:continue
             s=state(root,row);status=s["status"];id=row["id"];cmd=row["command"]
+            if row.get("canonical_job"):continue
             if cmd=="blocked" or status=="completed" and cmd!="report" or status in ("failed","running","unavailable","rejected") and not retry:continue
             if row["gate"]=="real" and not allow_real:continue
             if row["gate"] in ("confirm","final") and (not allow_real or id not in approved):continue

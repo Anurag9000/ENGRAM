@@ -17,6 +17,24 @@ def write_deferred(root,rows):
     if any(r["replication_group"] not in groups for r in d):raise ValueError("Deferred group without initial screen")
     atomic_json(root/"deferred_jobs.json",d)
 
+def canonicalize(rows):
+    """Proven exact resolved configuration reuse, not heuristic score equivalence.
+
+    Output names and directories are artifact routing only. Keep seed, data,
+    every transform/parameter, device, evidence gate and dependency identity.
+    No numerical equivalence inferred from names or rankings.
+    """
+    from .master_campaign import resolve_config
+    seen={};aliases=[]
+    for r in rows:
+        if r["command"] not in ("train","offline","multiview-offline"):continue
+        cfg=resolve_config(r);cfg.pop("name",None);cfg.pop("output",None)
+        key=fingerprint([r["command"],cfg,r["algorithm"],r["params"],r["gate"],r["deps"]])
+        if key in seen:
+            r["canonical_job"]=seen[key];aliases.append({"job":r["id"],"canonical_job":seen[key],"reason":"Exact resolved config, command, parameters, dependencies and gate; output routing ignored."})
+        else:seen[key]=r["id"]
+    return aliases
+
 def replication_proposal(root,rows):
     from .master_campaign import state
     root=Path(root);d=deferred();by=defaultdict(list)
@@ -30,6 +48,10 @@ def replication_proposal(root,rows):
             summary=read(Path(s["run"])/"summary.json")
             for key in ("label_free_selection","stream_discovery_evaluator_only","event_complete_evaluator_only","state_bytes_estimate","stream_latency_s"):
                 if key in summary:evidence[key]=summary[key]
+        elif s["status"]=="completed" and s.get("attempt"):
+            attempt=Path(s["attempt"]);paths=list(attempt.rglob("summary*.json"))
+            paths.extend(attempt.rglob("regime_summary.json"))
+            evidence={"results":[{"path":str(p),"summary":read(p)} for p in sorted(set(paths))[:8]]}
         result.append({"group":g,"initial_job":r["id"],"stage":r["stage"],"status":s["status"],"hypotheses":r.get("hypotheses",[]),
                        "deferred_ids":by[g],"development_evidence":evidence,
                        "decision":"eligible_for_review" if s["status"]=="completed" else "resolve_initial_feasibility"})
@@ -58,8 +80,11 @@ def replicate(root,rows,dest,selection):
         if id in added:return
         r=allrows[id]
         for dep in r["deps"]:visit(dep)
+        if r.get("canonical_job"):visit(r["canonical_job"])
         added.add(id);result.append(dict(r))
     for id in sorted(want):visit(id)
+    # Completed inherited rows are never relabelled as aliases; only new
+    # work is canonicalized against completed or earlier selected work.
     validate_jobs(result);reg=preflight_rows(result,registry_rows())
     dest.mkdir(parents=True,exist_ok=True);carried=[]
     for r in result:

@@ -58,6 +58,8 @@ def run_detector(cfg):
         p=cache/(key+".npy") if cache else None
         if p is not None and p.exists():
             hits[str(role)]=True;return np.load(p,allow_pickle=False)
+        if p is None:
+            hits[str(role)]=False;return paths(np.random.default_rng(rngs[role]),n,shift)
         values=np.stack(list(paths(np.random.default_rng(rngs[role]),n,shift)))
         hits[str(role)]=False
         if p is not None:

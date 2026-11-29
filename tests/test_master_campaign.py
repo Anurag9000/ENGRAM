@@ -117,3 +117,37 @@ class MasterCampaignTests(unittest.TestCase):
             self.assertEqual(a["threshold"],b["threshold"])
             self.assertEqual(a["null_alarm_fraction"],b["null_alarm_fraction"])
             self.assertTrue(all(b["cache_hits"].values()))
+
+    def test_exact_dedup_preserves_seed_and_event_runner(self):
+        from src.ultra_campaign import canonicalize
+        from src.experiments import run,DEFAULT
+        import copy
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);cfg=copy.deepcopy(DEFAULT)
+            cfg["data"].update(n=150,d=8,classes=3,stream_n=100,development_n=25,calibration_n=25)
+            cfg["stream"].update(kind="event_complete",checkpoint_every=25)
+            cfg["eval"].update(label_free_selection=True,stream_discovery=True,checkpoint_probes=True)
+            cfg["output"]=str(root/"runs")
+            a={"id":"A","command":"train","config":"","inline_config":cfg,"patch":{},"params":{},"algorithm":"","gate":"none","deps":[]}
+            b=copy.deepcopy(a);b["id"]="B";b["inline_config"]["name"]="other"
+            c=copy.deepcopy(a);c["id"]="C";c["inline_config"]["seed"]=43
+            self.assertEqual(len(canonicalize([a,b,c])),1)
+            self.assertEqual(b["canonical_job"],"A")
+            p,s=run(cfg)
+            self.assertEqual(len(s["event_complete_evaluator_only"]["phases"]),8)
+            self.assertIn("learner_latency_s",s)
+            self.assertTrue((p/"event_truth_evaluator_only.json").exists())
+
+    def test_replication_uses_selected_group_only(self):
+        from src.ultra_campaign import replicate,deferred
+        from src.utils import atomic_json
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"initial";rows=initialize(root)
+            groups={r["replication_group"] for r in deferred()}
+            row=next(r for r in rows if r.get("replication_group") in groups and r["command"]=="train" and not r["deps"] and not r.get("canonical_job") and not r.get("preflight_status"))
+            atomic_json(root/"state"/(row["id"]+".json"),{"status":"completed","attempts":1,"attempt":str(root/"fake")})
+            sel=Path(d)/"selection.json";atomic_json(sel,{"groups":[row["replication_group"]]})
+            dest=Path(d)/"replication";res=replicate(root,rows,dest,sel)
+            self.assertEqual(res["new_jobs"],2)
+            self.assertEqual(res["carried"],1)
+            self.assertEqual(len(initialize(dest,suite="replication")),3)

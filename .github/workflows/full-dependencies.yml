@@ -39,3 +39,5 @@ jobs:
             runs/master_campaign_ci/typed_rejections.json
             runs/master_campaign_ci/hypothesis_ledger.json
             runs/master_campaign_ci/method_coverage.json
+            runs/master_campaign_ci/deferred_jobs.json
+            runs/master_campaign_ci/equivalent_jobs.json
