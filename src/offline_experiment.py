@@ -8,10 +8,13 @@ from .utils import fingerprint,atomic_json,seed_all
 
 def run_offline(cfg,algorithm,params):
     seed_all(cfg["seed"],cfg["model"]["id"]!="identity")
-    x,y,_,_,splits=prepare(cfg); transform,model_hash=feature_fn(cfg)
-    if cfg.get("views"):raise ValueError("Offline vector comparator requires vector pipeline")
-    ids=splits["stream"]
-    z=np.stack([transform(x[i]) for i in ids])
+    from .omega_campaign import prepared
+    def extract():
+        x,y,_,_,splits=prepare(cfg); transform,model_hash=feature_fn(cfg)
+        if cfg.get("views"):raise ValueError("Offline vector comparator requires vector pipeline")
+        ids=splits["stream"]
+        return y,ids,np.stack([transform(x[i]) for i in ids]),model_hash
+    y,ids,z,model_hash=prepared("offline-vector",cfg,extract)
     labels=np.asarray(offline(algorithm,z,**params))
     valid=labels>=0; yy=y[ids][valid]; pp=labels[valid]
     out={"task":"offline_transductive_clustering","algorithm":algorithm,"parameters":params,

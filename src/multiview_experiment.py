@@ -11,11 +11,15 @@ def run_multiview(cfg,algorithm,params):
     if algorithm not in ALGORITHMS or not cfg.get("views"):raise ValueError("Unknown multiview control or missing views")
     if any(output_kind(v["expression"],cfg["model"]["id"])!="vector" for v in cfg["views"]):raise ValueError("Aligned vector views only")
     seed_all(cfg["seed"],cfg["model"]["id"]!="identity")
-    x,y,_,_,splits=prepare(cfg);ids=splits["stream"]
+    from .omega_campaign import prepared
     cap=params.get("max_rows",512 if algorithm=="coregularized_spectral" else 2048)
+    def extract():
+        x,y,_,_,splits=prepare(cfg);ids=splits["stream"]
+        if len(ids)>cap:raise ValueError("Configured offline sample cap")
+        transform,identity=feature_fn(cfg);rows=[transform(x[i]) for i in ids]
+        return y,ids,[np.stack(v) for v in zip(*rows)],identity
+    y,ids,a,identity=prepared("offline-multiview",cfg,extract)
     if len(ids)>cap:raise ValueError("Configured offline sample cap")
-    transform,identity=feature_fn(cfg);rows=[transform(x[i]) for i in ids]
-    a=[np.stack(v) for v in zip(*rows)]
     labels=ALGORITHMS[algorithm](a,**params)
     out={"task":"offline_multiview_transductive","algorithm":algorithm,"n":len(ids),"components":len(set(labels)),
          "ari":float(metrics.adjusted_rand_score(y[ids],labels)),"nmi":float(metrics.normalized_mutual_info_score(y[ids],labels)),

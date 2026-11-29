@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "source_commit": "8d0e01d8e15b5cd54fbe7f6127d6adde0366c7ca",
+  "scientific_ledger": "campaign/ULTRA_JOBS.jsonl",
+  "deferred_ledger": "campaign/ULTRA_DEFERRED.jsonl",
+  "scientific_rows": 512,
+  "candidate_static_bundles": 227,
+  "retained_hypotheses": 16,
+  "blocked_rows": 10,
+  "note": "Runtime compiler resolves affinity groups including fixtures. Actual cache hits and persistent jobs measured separately."
+}

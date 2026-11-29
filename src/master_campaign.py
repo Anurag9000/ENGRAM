@@ -19,7 +19,7 @@ SCOPE=ROOT/"campaign"/"MASTER_SCOPE.json"
 
 def read(p):return json.loads(Path(p).read_text())
 def jobs(suite="ultra"):
-    path=ROOT/"campaign"/"ULTRA_JOBS.jsonl" if suite=="ultra" else ROOT/"campaign"/"FOCUSED_JOBS.jsonl" if suite=="focused" else SPEC
+    path=ROOT/"campaign"/"ULTRA_JOBS.jsonl" if suite in ("ultra","omega") else ROOT/"campaign"/"FOCUSED_JOBS.jsonl" if suite=="focused" else SPEC
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 def patches(cfg,changes):
     for key,value in (changes or {}).items():
@@ -188,8 +188,8 @@ def initialize(root,include_typed=True,suite="ultra"):
         if m["suite"]!=suite or m["code_hash"]!=code_identity() or m["jobs_hash"]!=fingerprint(rows) or m["receipt_hash"]!=fingerprint(read(root/"selection_receipt.json")):
             raise ValueError("Follow-up provenance mismatch")
         return validate_jobs(rows)
-    if suite not in ("ultra","focused","exhaustive"):raise ValueError("Unknown campaign suite")
-    if suite in ("ultra","focused"):include_typed=False
+    if suite not in ("omega","ultra","focused","exhaustive"):raise ValueError("Unknown campaign suite")
+    if suite in ("omega","ultra","focused"):include_typed=False
     root.mkdir(parents=True,exist_ok=True)
     p=root/"manifest.json"
     if p.exists():
@@ -198,6 +198,9 @@ def initialize(root,include_typed=True,suite="ultra"):
             raise ValueError("Campaign code/spec/typed setting changed; use a new ledger")
         rows=read(root/"jobs.json")
         if fingerprint(rows)!=m["jobs_hash"]:raise ValueError("Runtime job ledger changed")
+        if suite=="omega":
+            from .omega_campaign import write_plan
+            write_plan(root,rows,read(root/"registry_inventory.json"))
         return rows
     rows=validate_jobs(jobs(suite))
     from .registry import rows as registry_rows
@@ -216,7 +219,7 @@ def initialize(root,include_typed=True,suite="ultra"):
                 "patch":{"method":r["id"]},"params":{},"algorithm":"","gate":"none","deps":[],
                 "note":"Finite numeric fixture; not original-paper fidelity."})
         inventory.append({**r,"fixture_job":probe_id,"fixture_not_scheduled_reason":reason})
-    if suite in ("ultra","focused"):
+    if suite in ("omega","ultra","focused"):
         # Group fixture processes while retaining individual method outcomes.
         probes=[{"id":f"B{i//32+1:03d}","stage":"method_fixture","command":"method-batch","config":"",
                  "patch":{"methods":[p["patch"]["method"] for p in probes[i:i+32]]},"params":{},"algorithm":"","gate":"none","deps":[],
@@ -225,7 +228,7 @@ def initialize(root,include_typed=True,suite="ultra"):
         for r in inventory:r["fixture_job"]=lookup.get(r["id"])
         from .focused_campaign import write_coverage
         write_coverage(root,rows,inventory)
-        if suite=="ultra":
+        if suite in ("ultra","omega"):
             from .ultra_campaign import write_deferred
             write_deferred(root,rows)
     pre=[r for r in rows if r["stage"] in ("preflight","prepare_assets","extract_assets")]
@@ -234,7 +237,7 @@ def initialize(root,include_typed=True,suite="ultra"):
     # Report runs only after training/search rows, even dynamically generated.
     rows=validate_jobs([r for r in rows if r["command"]!="report"]+[r for r in rows if r["command"]=="report"])
     reg=preflight_rows(rows,reg)
-    if suite=="ultra":
+    if suite in ("ultra","omega"):
         from .ultra_campaign import canonicalize
         atomic_json(root/"equivalent_jobs.json",canonicalize(rows))
     atomic_json(root/"jobs.json",rows)
@@ -244,8 +247,11 @@ def initialize(root,include_typed=True,suite="ultra"):
         for r in reg:w.writerow([r["id"],r["family"],r["mode"],r["availability"],r["fixture_job"],r["fixture_not_scheduled_reason"],r["linked_job_count"],";".join(r["example_job_ids"])])
     atomic_json(root/"typed_rejections.json",rejected)
     atomic_json(p,{"schema":1,"code_hash":code_identity(),"spec_hash":fingerprint(jobs(suite)),"jobs_hash":fingerprint(rows),
-                   "typed":include_typed,"suite":suite,"environment":environment(),"scope":read(ROOT/"campaign"/"ULTRA_SCOPE.json" if suite=="ultra" else ROOT/"campaign"/"FOCUSED_SCOPE.json" if suite=="focused" else SCOPE),
+                   "typed":include_typed,"suite":suite,"environment":environment(),"scope":read(ROOT/"campaign"/"ULTRA_SCOPE.json" if suite in ("ultra","omega") else ROOT/"campaign"/"FOCUSED_SCOPE.json" if suite=="focused" else SCOPE),
                    "note":"Registry inventory is not a job count. Typed candidates may fail data-dependent conditions. Nested searches record their own child ledgers/results."})
+    if suite=="omega":
+        from .omega_campaign import write_plan
+        write_plan(root,rows,reg)
     return rows
 
 def preflight_rows(rows,reg):
@@ -404,7 +410,7 @@ def prepare_command(row,attempt,root,allow_download=False,device=None):
     return args,cfg
 
 def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=False,
-            approvals=None,retry=False,device=None):
+            approvals=None,retry=False,device=None,omega=False):
     approved=set(read(approvals).get("job_ids",[])) if approvals else set()
     known={r["id"] for r in rows}
     if not approved<=known:raise ValueError("Unknown approval IDs")
@@ -412,7 +418,11 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
     fd=os.open(root/"writer.lock",os.O_CREAT|os.O_EXCL|os.O_WRONLY)
     os.write(fd,str(os.getpid()).encode());os.close(fd)
     executed=0
+    worker=None
     try:
+        if omega:
+            from .omega_campaign import Worker
+            worker=Worker()
         for row in rows:
             if max_jobs is not None and executed>=max_jobs:break
             if stage and row["stage"]!=stage:continue
@@ -440,9 +450,15 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
                         s["resumed_run"]=str(candidates[0]);args=[sys.executable,str(ROOT/"run.py"),"resume","--run",str(candidates[0])]
                 s["args"]=args;save(root,row,s)
                 with (attempt/"stdout.log").open("w") as stdout,(attempt/"stderr.log").open("w") as stderr:
-                    proc=subprocess.run(args,cwd=ROOT,stdout=stdout,stderr=stderr,check=False)
-                s["returncode"]=proc.returncode
-                if proc.returncode:raise RuntimeError("Child command exited "+str(proc.returncode))
+                    if worker is not None and worker.eligible(row,cfg,device):
+                        s["execution_backend"]="omega_persistent_cpu"
+                        worker.run(row,cfg,stdout,stderr)
+                        returncode=0
+                    else:
+                        env={**os.environ,"ENGRAM_OMEGA":"1"} if omega else None
+                        returncode=subprocess.run(args,cwd=ROOT,stdout=stdout,stderr=stderr,check=False,env=env).returncode
+                s["returncode"]=returncode
+                if returncode:raise RuntimeError("Child command exited "+str(returncode))
                 if cmd=="method-probe":
                     result=read(attempt/"method_result.json")
                     if result["status"]!="completed":
@@ -465,15 +481,16 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
             except Exception as e:s["status"]="failed";s["reason"]=repr(e)
             s["ended"]=time.time();save(root,row,s);executed+=1
             print(id,row["stage"],s["status"],flush=True)
+        if worker is not None:atomic_json(root/"omega_runtime.json",worker.metrics())
         return summarize(root,rows)
     finally:(root/"writer.lock").unlink(missing_ok=True)
 
 def main(args):
-    root=Path(args.ledger).resolve()
+    root=Path(args.ledger or ("runs/master_omega" if args.suite=="omega" else "runs/master_ultra")).resolve()
     rows=initialize(root,not args.static_only,args.suite)
     if args.action=="run":
         if args.max_jobs is not None and args.max_jobs<1:raise ValueError("Positive max jobs required")
-        result=execute(root,rows,args.max_jobs,args.stage,args.allow_real,args.allow_download,args.approvals,args.retry,args.device)
+        result=execute(root,rows,args.max_jobs,args.stage,args.allow_real,args.allow_download,args.approvals,args.retry,args.device,omega=args.suite=="omega")
     elif args.action=="replication-plan":
         from .ultra_campaign import replication_proposal
         result=replication_proposal(root,rows)
@@ -495,8 +512,8 @@ def main(args):
     return int(args.action=="run" and result["counts"].get("failed",0)>0)
 
 def parser(p):
-    p.add_argument("--ledger",default="runs/master_ultra")
-    p.add_argument("--suite",choices=["ultra","focused","exhaustive","replication","followup"],default="ultra")
+    p.add_argument("--ledger")
+    p.add_argument("--suite",choices=["omega","ultra","focused","exhaustive","replication","followup"],default="ultra")
     p.add_argument("--action",choices=["plan","run","status","report","propose","promote","replication-plan","replicate"],default="plan")
     p.add_argument("--selection");p.add_argument("--followup-ledger");p.add_argument("--fidelity",choices=["intermediate","full"],default="full")
     p.add_argument("--include-final-results",action="store_true",help="Explicitly include already completed locked final evaluations in separate report file")
