@@ -85,3 +85,77 @@ class OmegaTests(unittest.TestCase):
         self.assertTrue(r["optimal_within_reviewed_spec"])
         with self.assertRaises(ValueError):solve(rows,{**spec,"requirements":req[:-1]})
         with self.assertRaises(ValueError):solve(rows,spec,unavailable={"a"})
+
+    def test_offline_worker_matches_standalone(self):
+        import io,json,tempfile
+        from pathlib import Path
+        from src.offline_experiment import run_offline
+        from src.multiview_experiment import run_multiview
+        from src.master_campaign import ROOT
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            worker=Worker()
+            for file,command,algorithm,params,runner in [
+                ("smoke.json","offline","kmeans",{"n_clusters":5,"random_state":42},run_offline),
+                ("multiview.json","multiview-offline","multiview_kmeans",{"k":5,"seed":42},run_multiview),
+            ]:
+                cfg=json.loads((ROOT/"configs"/file).read_text())
+                cfg["data"].update(n=120,stream_n=80,development_n=20,calibration_n=20)
+                base={**cfg,"output":str(root/(command+"-standalone"))}
+                ref,summary=runner(base,algorithm,params)
+                r={"command":command,"algorithm":algorithm,"params":params,"gate":"none","deps":[]}
+                self.assertTrue(worker.eligible(r,cfg,None))
+                for i in range(2):
+                    output=root/(command+"-worker-"+str(i))
+                    worker.run(r,{**cfg,"output":str(output)},io.StringIO(),io.StringIO())
+                    result=next(output.rglob("assignments.npy"))
+                    np.testing.assert_array_equal(np.load(ref/"assignments.npy"),np.load(result))
+                    actual=json.loads(next(result.parent.glob("summary*.json")).read_text())
+                    self.assertEqual(actual,summary)
+            self.assertEqual(worker.metrics()["prepared_hits"],2)
+
+    def test_runtime_omega_plan(self):
+        import json,tempfile
+        from pathlib import Path
+        from src.master_campaign import initialize
+        from src.omega_campaign import bundle_status,bundle_selection
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            rows=initialize(root,suite="omega")
+            plan=json.loads((root/"omega_bundles.json").read_text())
+            self.assertEqual(plan["scientific_rows"],len(rows))
+            ids=bundle_selection(rows,[plan["bundles"][0]["id"]])
+            self.assertTrue(all(r["id"] in ids for r in rows if r["stage"]=="preflight"))
+            bundle_status(root,rows)
+            self.assertTrue((root/"omega_bundle_status.json").exists())
+
+    def test_plain_dino_token_reuse(self):
+        import tempfile
+        from unittest.mock import patch
+        try:import torch
+        except ImportError:self.skipTest("torch unavailable")
+        from src.models import DINO
+        from src.observation_bank import ObservationBank
+        class Model:
+            def __init__(self):self.calls=0
+            def forward_features(self,x):
+                self.calls+=1
+                return {"x_norm_patchtokens":torch.arange(12.).reshape(1,3,4),
+                        "x_norm_clstoken":torch.arange(4.).reshape(1,4),
+                        "x_norm_regtokens":torch.arange(8.).reshape(1,2,4)}
+        with tempfile.TemporaryDirectory() as d:
+            encoder=object.__new__(DINO)
+            encoder.model=Model()
+            encoder.preprocess=lambda x:torch.ones((1,3,2,2))
+            encoder.observation_bank=ObservationBank(d,{"id":"fixture"},"weights")
+            image=np.ones((2,2,3),dtype=np.uint8)
+            sources=("patch_tokens","cls_token","register_tokens")
+            with patch.dict("os.environ",{"ENGRAM_OMEGA":"0"}):
+                expected=[encoder.probe(image,{"source":s}) for s in sources]
+            self.assertEqual(encoder.model.calls,3)
+            with patch.dict("os.environ",{"ENGRAM_OMEGA":"1"}):
+                actual=[encoder.probe(image,{"source":s}) for s in sources]
+            self.assertEqual(encoder.model.calls,4)
+            for (a,aa),(b,bb) in zip(expected,actual):
+                np.testing.assert_array_equal(a,b)
+                self.assertEqual(aa,bb)

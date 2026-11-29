@@ -213,8 +213,25 @@ class ViewExtractor:
         from copy import deepcopy
         from .utils import fingerprint
         key=("omega_expression",fingerprint(s))
-        if key not in cache:cache[key]=deepcopy(self._eval(s,x,cache))
-        return deepcopy(cache[key])
+        if key in cache:return deepcopy(cache[key])
+        bank=getattr(self,"source_bank",None)
+        # Only the existing independently frozen observation bank can persist
+        # an expression result across jobs. No learner state or future sample
+        # enters its identity. The expression tree specifies all primitives.
+        if bank is not None:
+            def compute():
+                o=self._eval(s,x,cache)
+                return (o.value,),o.alignment
+            values,align=bank.get(x,{"type":"omega_pure_expression","expression":s},compute)
+            kind=output_kind(s,self.model_kind)
+            value=values[0]
+            result=Observation(value,kind,axis_names(kind,value,align),align)
+        else:result=self._eval(s,x,cache)
+        used=sum(v.value.nbytes for k,v in cache.items()
+                 if isinstance(k,tuple) and k[0]=="omega_expression")
+        if used+result.value.nbytes<=32*1024*1024:
+            cache[key]=deepcopy(result)
+        return result
 
     def _eval(self,s,x,cache):
         if "source" in s: return self.source(s,x,cache)

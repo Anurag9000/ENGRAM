@@ -24,3 +24,6 @@ Copy OMEGA_EVIDENCE_TEMPLATE.json and fill every requirement with adequate alter
     python run.py master-campaign --suite omega --action evidence-plan --selection reviewed_evidence.json
 
 The solver proposes a minimum additional-cost dependency-closed selection within the supplied requirements, with bounded branch-and-bound and explicit optimality status. It never prunes or launches the original jobs, never counts blocked or final-test rows as evidence, and refuses unresolved requirements. It does not prove sufficiency of human-reviewed alternatives. Replication and final-test gates remain separate. No automatic statistical stopping policy is installed.
+
+## Verification and exact expression reuse
+Reviewed deterministic builtin expressions can also reuse complete typed numerical results across jobs using the independently frozen content-addressed observation bank. Only existing bank-eligible observations can enter the cross-job cache, and local expression memoization has a 32 MiB array cap per observation. Tests compare ordinary and persistent offline assignments and summaries on identical data, test the runtime plan and dependency closure, and compare plain DINO token values and forward counts using a tiny mock model. Real-model numerical parity and measured cold/warm runtime are still separate requirements.

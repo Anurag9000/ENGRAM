@@ -495,7 +495,7 @@ def main(args):
     root=Path(args.ledger or ("runs/master_omega" if args.suite=="omega" else "runs/master_ultra")).resolve()
     rows=initialize(root,not args.static_only,args.suite)
     selected=None
-    if args.bundle:
+    if getattr(args,"bundle",None):
         if args.suite!="omega" or args.action!="run" or args.stage:raise ValueError("--bundle requires Omega run and no --stage")
         from .omega_campaign import bundle_selection
         selected=bundle_selection(rows,args.bundle)
