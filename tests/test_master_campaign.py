@@ -4,7 +4,7 @@ from src.master_campaign import jobs,validate_jobs,initialize,execute,summarize,
 
 class MasterCampaignTests(unittest.TestCase):
     def test_manifest_integrity(self):
-        rows=validate_jobs(jobs())
+        rows=validate_jobs(jobs("exhaustive"))
         self.assertGreater(len(rows),1000)
         self.assertTrue(any(r["gate"]=="final" for r in rows))
         self.assertTrue(all(r["deps"] for r in rows if r["command"]=="test-evaluate"))
@@ -14,13 +14,13 @@ class MasterCampaignTests(unittest.TestCase):
     def test_static_plan_and_small_execution(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);rows=initialize(root,False)
-            # Select one small training and its standalone inference jobs.
+            # Select one small integrated training/inference job.
             t=next(r for r in rows if r["command"]=="train" and r["gate"]=="none" and not r["deps"] and not r.get("preflight_status"))
             sub=[t]+[r for r in rows if r["command"] in ("calibrate","evaluate") and t["id"] in r["deps"]]
             result=execute(root,sub)
-            self.assertEqual(result["counts"],{"completed":3})
+            self.assertEqual(result["counts"],{"completed":1})
             self.assertTrue((root/"job_ledger.csv").is_file())
-            self.assertEqual(execute(root,sub)["counts"],{"completed":3})
+            self.assertEqual(execute(root,sub)["counts"],{"completed":1})
 
     def test_numeric_fixture_and_report(self):
         from src.campaign_probe import probe_plan,run_probe
@@ -40,3 +40,15 @@ class MasterCampaignTests(unittest.TestCase):
         self.assertTrue(any(r["patch"]["window_views"][0]["expression"].get("op")=="interaction.dhsic" and
                             len(r["patch"]["window_views"][0]["expression"].get("inputs",[]))==4 for r in plan))
         self.assertTrue(all(r["command"]=="regime" for r in plan))
+
+    def test_focused_coverage(self):
+        rows=validate_jobs(jobs())
+        self.assertLess(len(rows),1500)
+        self.assertFalse(any(r["command"] in ("calibrate","evaluate","test-evaluate") for r in rows))
+        self.assertEqual(len([r for r in rows if r["command"]=="blocked"]),10)
+        self.assertEqual(len({h for r in rows for h in r["hypotheses"]}),16)
+        from src.diagnostic_suite import run_diagnostics
+        with tempfile.TemporaryDirectory() as d:
+            s=run_diagnostics({"seed":42,"windows_per_regime":4},Path(d)/"diagnostic.json")
+            self.assertGreater(s["cases"],10)
+            self.assertTrue(all(0<=q["auc"]<=1 for q in s["comparisons"]))

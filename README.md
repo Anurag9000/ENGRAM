@@ -237,3 +237,5 @@ Checks the available synthetic identity-model sample-stream configs for pure rep
 ### Master research campaign
 
 See [campaign/README.md](campaign/README.md) and the committed job ledger. Use `python run.py master-campaign --action plan` to generate the runtime ledger, then `--action run` to execute it with explicit real-data and final-test gates.
+
+The default master campaign is now the [focused hypothesis-driven suite](campaign/FOCUSED_README.md). The previous exhaustive suite is available with `--suite exhaustive`.

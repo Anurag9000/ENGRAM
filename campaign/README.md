@@ -1,3 +1,5 @@
+**Default changed:** see [FOCUSED_README.md](FOCUSED_README.md). The remainder of this document describes the optional exhaustive campaign; pass `--suite exhaustive` consistently and use a separate ledger.
+
 # Master ENGRAM research campaign
 
 The tracked MASTER_JOBS.jsonl contains 10747 explicit outer jobs, generated against all 76 existing JSON configs, with paired screening seeds 42/43/44 and provisional confirmatory seeds 101–105. MASTER_SCOPE.json records counts. It includes training, frozen calibration/inference, historical reconstruction, sample/window/particle/detector runs, fixed-K/offline controls, structure and resource ablations, auxiliary training/inference, and existing search runners. Offline controls use bounded subsamples, not full-dataset results. Auxiliary training uses independent synthetic matrices, not claimed real pretrained-model training.

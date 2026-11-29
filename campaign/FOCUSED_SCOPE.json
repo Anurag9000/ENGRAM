@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "source_commit": "b9f2fe6b88193ef48b1e37d644675e676b83f1bf",
+  "source_plan": "RESEARCH_PLAN.md",
+  "rows": 1200,
+  "by_stage": {
+    "preflight": 3,
+    "blocked": 10,
+    "auxiliary_train": 51,
+    "diagnostic": 3,
+    "configured": 147,
+    "existing_runner": 16,
+    "latent": 9,
+    "temporal": 9,
+    "additional_online": 21,
+    "offline_comparator": 204,
+    "offline_multiview": 36,
+    "deep_image": 30,
+    "core_stream": 42,
+    "exemplar_ablation": 15,
+    "memory_ablation": 18,
+    "bayes_ablation": 36,
+    "shift_ablation": 27,
+    "resource_control": 12,
+    "structure_ablation": 18,
+    "detection": 102,
+    "regime": 9,
+    "auxiliary_inference": 120,
+    "targeted_views": 30,
+    "integrated_ablation": 27,
+    "real_screen": 24,
+    "real_session": 12,
+    "real_shift": 21,
+    "real_frozen_control": 9,
+    "real_full_fixed_k_control": 9,
+    "real_neural_probes": 93,
+    "real_neural_geometry": 36,
+    "results": 1
+  },
+  "screening_seeds": [
+    42,
+    43,
+    44
+  ],
+  "confirmatory_seeds": [
+    101,
+    102,
+    103,
+    104,
+    105
+  ],
+  "note": "Focused finite screening; confirmation generated from actual completed evidence, not provisional grid. Full combinatorial ledger remains optional. All unselected runs remain in original ledger."
+}

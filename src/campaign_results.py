@@ -39,6 +39,8 @@ def aggregate_results(root,rows,out,include_final=False):
                 final.append({"id":row["id"],"run":str(run),"result":read(run/"final_test.json")})
             continue
         elif cmd=="method-probe":candidates=[attempt/"method_result.json"]
+        elif cmd in ("method-batch","diagnostic-suite"):candidates=[attempt/("summary_"+cmd+".json")]
+        elif cmd=="regime":candidates=sorted((attempt/"runs").rglob("regime_summary.json"))
         else:
             candidates=sorted((attempt/"runs").rglob("summary*.json"))
             candidates+=sorted((attempt/"runs").rglob("history.json"))

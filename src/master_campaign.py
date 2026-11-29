@@ -18,8 +18,9 @@ SPEC=ROOT/"campaign"/"MASTER_JOBS.jsonl"
 SCOPE=ROOT/"campaign"/"MASTER_SCOPE.json"
 
 def read(p):return json.loads(Path(p).read_text())
-def jobs():
-    return [json.loads(line) for line in SPEC.read_text().splitlines() if line.strip()]
+def jobs(suite="focused"):
+    path=ROOT/"campaign"/"FOCUSED_JOBS.jsonl" if suite=="focused" else SPEC
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 def patches(cfg,changes):
     for key,value in (changes or {}).items():
         path=key.split(".");d=cfg
@@ -171,17 +172,19 @@ def state(root,row):
     p=state_path(root,row["id"])
     return read(p) if p.exists() else {"status":row.get("preflight_status","blocked" if row["command"]=="blocked" else "pending"),"reason":row.get("preflight_reason",""),"attempts":0}
 def save(root,row,s):atomic_json(state_path(root,row["id"]),s)
-def initialize(root,include_typed=True):
+def initialize(root,include_typed=True,suite="focused"):
+    if suite not in ("focused","exhaustive"):raise ValueError("Unknown campaign suite")
+    if suite=="focused":include_typed=False
     root.mkdir(parents=True,exist_ok=True)
     p=root/"manifest.json"
     if p.exists():
         m=read(p)
-        if m["code_hash"]!=code_identity() or m["spec_hash"]!=fingerprint(jobs()) or m["typed"]!=include_typed:
+        if m["code_hash"]!=code_identity() or m["spec_hash"]!=fingerprint(jobs(suite)) or m["typed"]!=include_typed or m.get("suite","exhaustive")!=suite:
             raise ValueError("Campaign code/spec/typed setting changed; use a new ledger")
         rows=read(root/"jobs.json")
         if fingerprint(rows)!=m["jobs_hash"]:raise ValueError("Runtime job ledger changed")
         return rows
-    rows=validate_jobs(jobs())
+    rows=validate_jobs(jobs(suite))
     from .registry import rows as registry_rows
     reg=registry_rows();rejected=[]
     if include_typed:
@@ -198,6 +201,15 @@ def initialize(root,include_typed=True):
                 "patch":{"method":r["id"]},"params":{},"algorithm":"","gate":"none","deps":[],
                 "note":"Finite numeric fixture; not original-paper fidelity."})
         inventory.append({**r,"fixture_job":probe_id,"fixture_not_scheduled_reason":reason})
+    if suite=="focused":
+        # Group fixture processes while retaining individual method outcomes.
+        probes=[{"id":f"B{i//32+1:03d}","stage":"method_fixture","command":"method-batch","config":"",
+                 "patch":{"methods":[p["patch"]["method"] for p in probes[i:i+32]]},"params":{},"algorithm":"","gate":"none","deps":[],
+                 "note":"Up to 32 independent numerical fixtures; per-method status retained","hypotheses":["H16"]} for i in range(0,len(probes),32)]
+        lookup={m:p["id"] for p in probes for m in p["patch"]["methods"]}
+        for r in inventory:r["fixture_job"]=lookup.get(r["id"])
+        from .focused_campaign import write_coverage
+        write_coverage(root,rows,inventory)
     pre=[r for r in rows if r["stage"] in ("preflight","prepare_assets","extract_assets")]
     rows=pre+probes+[r for r in rows if r["stage"] not in ("preflight","prepare_assets","extract_assets")]
     reg=inventory
@@ -210,8 +222,8 @@ def initialize(root,include_typed=True):
         w=csv.writer(f);w.writerow(["id","family","mode","availability","fixture_job","reason","linked_job_count","example_job_ids"])
         for r in reg:w.writerow([r["id"],r["family"],r["mode"],r["availability"],r["fixture_job"],r["fixture_not_scheduled_reason"],r["linked_job_count"],";".join(r["example_job_ids"])])
     atomic_json(root/"typed_rejections.json",rejected)
-    atomic_json(p,{"schema":1,"code_hash":code_identity(),"spec_hash":fingerprint(jobs()),"jobs_hash":fingerprint(rows),
-                   "typed":include_typed,"environment":environment(),"scope":read(SCOPE),
+    atomic_json(p,{"schema":1,"code_hash":code_identity(),"spec_hash":fingerprint(jobs(suite)),"jobs_hash":fingerprint(rows),
+                   "typed":include_typed,"suite":suite,"environment":environment(),"scope":read(ROOT/"campaign"/"FOCUSED_SCOPE.json" if suite=="focused" else SCOPE),
                    "note":"Registry inventory is not a job count. Typed candidates may fail data-dependent conditions. Nested searches record their own child ledgers/results."})
     return rows
 
@@ -252,6 +264,7 @@ def preflight_rows(rows,reg):
             for key in ("offline."+r["algorithm"],"cluster."+r["algorithm"],"offline."+r["algorithm"]+"_image"):
                 if key in METHODS:ids.add(key)
         if cmd=="method-probe":ids.add(r["patch"]["method"])
+        if cmd=="method-batch":ids.update(r["patch"]["methods"])
         if cmd=="detect":
             k="temporal."+cfg["detector"]["id"]
             if k in METHODS:ids.add(k)
@@ -260,7 +273,7 @@ def preflight_rows(rows,reg):
             if k in METHODS:ids.add(k)
         for id in ids:links[id].append(r["id"])
         missing=sorted(k for k in ids if availability(k)=="missing_dependency")
-        if missing:
+        if missing and cmd!="method-batch":
             r.update(preflight_status="unavailable",preflight_reason="Missing optional dependencies: "+", ".join(missing));continue
         if cmd not in ("train","offline","multiview-offline","latent","subspace","regime","particles","prepare","extract","detect") or r["stage"]=="auxiliary_inference":continue
         key=fingerprint([cmd,cfg,r["algorithm"],r["params"]])
@@ -307,6 +320,9 @@ def prepare_command(row,attempt,root,allow_download=False,device=None):
         return args,None
     if cmd=="method-probe":
         return args+["master-method-probe","--id",row["patch"]["method"],"--out",str(attempt/"method_result.json")],None
+    if cmd in ("method-batch","diagnostic-suite"):
+        p=attempt/"config.json";atomic_json(p,cfg)
+        return args+[cmd,"--config",str(p),"--out",str(attempt/"summary_"+cmd+".json")],None
     if cmd in ("test","coverage","audit-protocols"):
         args += [cmd]
         if cmd=="audit-protocols":args+=["--out",str(attempt/"protocol_audit.json"),"--strict"]
@@ -412,6 +428,8 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
                           if (p.parent/"status.json").exists() and read(p.parent/"status.json")["state"]=="completed"]
                     if len(dirs)!=1:raise ValueError("Expected exactly one completed training checkpoint")
                     s["run"]=str(dirs[0])
+                    if not all((dirs[0]/p).is_file() for p in ("summary.json","calibration/mapping.json","calibration/manifest.json")):
+                        raise ValueError("Integrated frozen calibration/development artifacts missing")
                 elif cmd in ("calibrate","evaluate","lock","test-evaluate"):s["run"]=state(root,{"id":row["deps"][0],"command":""})["run"]
                 if cmd=="report":
                     aggregate_results(root,rows,attempt/"report")
@@ -426,7 +444,7 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
 
 def main(args):
     root=Path(args.ledger).resolve()
-    rows=initialize(root,not args.static_only)
+    rows=initialize(root,not args.static_only,args.suite)
     if args.action=="run":
         if args.max_jobs is not None and args.max_jobs<1:raise ValueError("Positive max jobs required")
         result=execute(root,rows,args.max_jobs,args.stage,args.allow_real,args.allow_download,args.approvals,args.retry,args.device)
@@ -437,7 +455,8 @@ def main(args):
     return int(args.action=="run" and result["counts"].get("failed",0)>0)
 
 def parser(p):
-    p.add_argument("--ledger",default="runs/master_campaign")
+    p.add_argument("--ledger",default="runs/master_focused")
+    p.add_argument("--suite",choices=["focused","exhaustive"],default="focused")
     p.add_argument("--action",choices=["plan","run","status","report"],default="plan")
     p.add_argument("--include-final-results",action="store_true",help="Explicitly include already completed locked final evaluations in separate report file")
     p.add_argument("--static-only",action="store_true",help="Omit generated typed views; use a separate ledger")
