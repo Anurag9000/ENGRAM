@@ -1,3 +1,5 @@
+Default: [ultra-focused campaign](ULTRA_README.md). Focused and exhaustive modes remain available.
+
 **Default changed:** see [FOCUSED_README.md](FOCUSED_README.md). The remainder of this document describes the optional exhaustive campaign; pass `--suite exhaustive` consistently and use a separate ledger.
 
 # Master ENGRAM research campaign

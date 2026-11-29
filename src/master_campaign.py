@@ -18,8 +18,8 @@ SPEC=ROOT/"campaign"/"MASTER_JOBS.jsonl"
 SCOPE=ROOT/"campaign"/"MASTER_SCOPE.json"
 
 def read(p):return json.loads(Path(p).read_text())
-def jobs(suite="focused"):
-    path=ROOT/"campaign"/"FOCUSED_JOBS.jsonl" if suite=="focused" else SPEC
+def jobs(suite="ultra"):
+    path=ROOT/"campaign"/"ULTRA_JOBS.jsonl" if suite=="ultra" else ROOT/"campaign"/"FOCUSED_JOBS.jsonl" if suite=="focused" else SPEC
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 def patches(cfg,changes):
     for key,value in (changes or {}).items():
@@ -172,14 +172,14 @@ def state(root,row):
     p=state_path(root,row["id"])
     return read(p) if p.exists() else {"status":row.get("preflight_status","blocked" if row["command"]=="blocked" else "pending"),"reason":row.get("preflight_reason",""),"attempts":0}
 def save(root,row,s):atomic_json(state_path(root,row["id"]),s)
-def initialize(root,include_typed=True,suite="focused"):
-    if suite=="followup":
+def initialize(root,include_typed=True,suite="ultra"):
+    if suite in ("followup","replication"):
         m=read(root/"manifest.json");rows=read(root/"jobs.json")
         if m["suite"]!=suite or m["code_hash"]!=code_identity() or m["jobs_hash"]!=fingerprint(rows) or m["receipt_hash"]!=fingerprint(read(root/"selection_receipt.json")):
             raise ValueError("Follow-up provenance mismatch")
         return validate_jobs(rows)
-    if suite not in ("focused","exhaustive"):raise ValueError("Unknown campaign suite")
-    if suite=="focused":include_typed=False
+    if suite not in ("ultra","focused","exhaustive"):raise ValueError("Unknown campaign suite")
+    if suite in ("ultra","focused"):include_typed=False
     root.mkdir(parents=True,exist_ok=True)
     p=root/"manifest.json"
     if p.exists():
@@ -206,7 +206,7 @@ def initialize(root,include_typed=True,suite="focused"):
                 "patch":{"method":r["id"]},"params":{},"algorithm":"","gate":"none","deps":[],
                 "note":"Finite numeric fixture; not original-paper fidelity."})
         inventory.append({**r,"fixture_job":probe_id,"fixture_not_scheduled_reason":reason})
-    if suite=="focused":
+    if suite in ("ultra","focused"):
         # Group fixture processes while retaining individual method outcomes.
         probes=[{"id":f"B{i//32+1:03d}","stage":"method_fixture","command":"method-batch","config":"",
                  "patch":{"methods":[p["patch"]["method"] for p in probes[i:i+32]]},"params":{},"algorithm":"","gate":"none","deps":[],
@@ -215,6 +215,9 @@ def initialize(root,include_typed=True,suite="focused"):
         for r in inventory:r["fixture_job"]=lookup.get(r["id"])
         from .focused_campaign import write_coverage
         write_coverage(root,rows,inventory)
+        if suite=="ultra":
+            from .ultra_campaign import write_deferred
+            write_deferred(root,rows)
     pre=[r for r in rows if r["stage"] in ("preflight","prepare_assets","extract_assets")]
     rows=pre+probes+[r for r in rows if r["stage"] not in ("preflight","prepare_assets","extract_assets")]
     reg=inventory
@@ -228,7 +231,7 @@ def initialize(root,include_typed=True,suite="focused"):
         for r in reg:w.writerow([r["id"],r["family"],r["mode"],r["availability"],r["fixture_job"],r["fixture_not_scheduled_reason"],r["linked_job_count"],";".join(r["example_job_ids"])])
     atomic_json(root/"typed_rejections.json",rejected)
     atomic_json(p,{"schema":1,"code_hash":code_identity(),"spec_hash":fingerprint(jobs(suite)),"jobs_hash":fingerprint(rows),
-                   "typed":include_typed,"suite":suite,"environment":environment(),"scope":read(ROOT/"campaign"/"FOCUSED_SCOPE.json" if suite=="focused" else SCOPE),
+                   "typed":include_typed,"suite":suite,"environment":environment(),"scope":read(ROOT/"campaign"/"ULTRA_SCOPE.json" if suite=="ultra" else ROOT/"campaign"/"FOCUSED_SCOPE.json" if suite=="focused" else SCOPE),
                    "note":"Registry inventory is not a job count. Typed candidates may fail data-dependent conditions. Nested searches record their own child ledgers/results."})
     return rows
 
@@ -453,6 +456,13 @@ def main(args):
     if args.action=="run":
         if args.max_jobs is not None and args.max_jobs<1:raise ValueError("Positive max jobs required")
         result=execute(root,rows,args.max_jobs,args.stage,args.allow_real,args.allow_download,args.approvals,args.retry,args.device)
+    elif args.action=="replication-plan":
+        from .ultra_campaign import replication_proposal
+        result=replication_proposal(root,rows)
+    elif args.action=="replicate":
+        from .ultra_campaign import replicate
+        if not args.selection or not args.followup_ledger:raise ValueError("Provide --selection and --followup-ledger")
+        result=replicate(root,rows,args.followup_ledger,args.selection)
     elif args.action=="propose":
         from .focused_promotion import propose
         result=propose(root,rows,root/"promotion_candidates.json")
@@ -467,9 +477,9 @@ def main(args):
     return int(args.action=="run" and result["counts"].get("failed",0)>0)
 
 def parser(p):
-    p.add_argument("--ledger",default="runs/master_focused")
-    p.add_argument("--suite",choices=["focused","exhaustive","followup"],default="focused")
-    p.add_argument("--action",choices=["plan","run","status","report","propose","promote"],default="plan")
+    p.add_argument("--ledger",default="runs/master_ultra")
+    p.add_argument("--suite",choices=["ultra","focused","exhaustive","replication","followup"],default="ultra")
+    p.add_argument("--action",choices=["plan","run","status","report","propose","promote","replication-plan","replicate"],default="plan")
     p.add_argument("--selection");p.add_argument("--followup-ledger");p.add_argument("--fidelity",choices=["intermediate","full"],default="full")
     p.add_argument("--include-final-results",action="store_true",help="Explicitly include already completed locked final evaluations in separate report file")
     p.add_argument("--static-only",action="store_true",help="Omit generated typed views; use a separate ledger")

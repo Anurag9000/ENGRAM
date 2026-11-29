@@ -42,7 +42,7 @@ class MasterCampaignTests(unittest.TestCase):
         self.assertTrue(all(r["command"]=="regime" for r in plan))
 
     def test_focused_coverage(self):
-        rows=validate_jobs(jobs())
+        rows=validate_jobs(jobs("focused"))
         self.assertLess(len(rows),1500)
         self.assertFalse(any(r["command"] in ("calibrate","evaluate","test-evaluate") for r in rows))
         self.assertEqual(len([r for r in rows if r["command"]=="blocked"]),10)
@@ -75,3 +75,24 @@ class MasterCampaignTests(unittest.TestCase):
             self.assertEqual(res["training_runs"],6)
             p=initialize(root/"next",suite="followup");self.assertEqual(len(p),6)
             self.assertTrue(all(r["gate"]=="confirm_synthetic" for r in p))
+
+    def test_ultra_plan_and_event_complete(self):
+        from src.ultra_campaign import deferred
+        from src.event_complete import generate,PHASES
+        rows=validate_jobs(jobs("ultra"))
+        self.assertLess(len(rows),550)
+        self.assertGreater(len(rows),400)
+        self.assertFalse({r["id"] for r in rows}&{r["id"] for r in deferred()})
+        self.assertEqual(len({h for r in rows for h in r["hypotheses"]}),16)
+        import numpy as np
+        x,y,s,t=generate(42,150,8,100,25,25)
+        self.assertEqual(x.shape,(150,8))
+        self.assertEqual(len(t["phase"]),100)
+        self.assertEqual(set(t["phase"]),set(range(len(PHASES))))
+        self.assertEqual(len(set(s["stream"])&set(s["development"])),0)
+        self.assertEqual(len(set(t["local_mode"])),4)
+        self.assertTrue(np.array_equal(x,generate(42,150,8,100,25,25)[0]))
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);plan=initialize(p)
+            self.assertTrue((p/"deferred_jobs.json").exists())
+            self.assertLess(len(plan),560)

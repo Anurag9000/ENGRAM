@@ -65,7 +65,8 @@ def validate(cfg):
     allowed=required|{"device","eval","output","views","cache"}
     if required-set(cfg) or set(cfg)-allowed: raise ValueError("Missing or unknown top-level fields")
     if cfg["data"]["dataset"] not in ("synthetic","cifar10","cifar100","core50"): raise ValueError("Dataset")
-    if cfg["stream"]["kind"] not in ("iid","class_blocks","recurrence","emergence_overlap","gradual","rare_bursts","session_order","prior_shift","support_disappearance"): raise ValueError("Stream kind")
+    if cfg["stream"]["kind"] not in ("iid","class_blocks","recurrence","emergence_overlap","gradual","rare_bursts","session_order","prior_shift","support_disappearance","event_complete"): raise ValueError("Stream kind")
+    if cfg["stream"]["kind"]=="event_complete" and (cfg["data"]["dataset"]!="synthetic" or cfg["data"]["classes"]!=3):raise ValueError("Event-complete needs synthetic data with three semantic classes")
     if cfg["stream"]["kind"]=="session_order" and cfg["data"]["dataset"]!="core50":raise ValueError("Session order requires native session metadata")
     if cfg["stream"]["checkpoint_every"]<1: raise ValueError("Checkpoint interval")
     if cfg.get("cache",{}).get("enabled",False) and cfg["model"]["id"]=="dinov2_vitb14_reg" and not cfg["model"].get("revision"):
@@ -210,6 +211,10 @@ def restore_learner(state):
 
 def prepare(cfg):
     validate(cfg); p=cfg["data"]; name=p["dataset"]
+    if cfg["stream"]["kind"]=="event_complete":
+        from .event_complete import generate
+        x,y,splits,_=generate(cfg["seed"],p["n"],p["d"],p["stream_n"],p["development_n"],p["calibration_n"])
+        return x,y,None,None,splits
     if name=="synthetic":
         x,y=synthetic(cfg["seed"],p["n"],p["d"],p["classes"])
         tx,ty=None,None
@@ -436,6 +441,11 @@ def run(cfg,resume=None,stop_after=None):
             "runtime_this_invocation_s":time.perf_counter()-began,
             "official_test_evaluated":False,
             "process_resources_before":before_resources,"process_resources_after":resource_snapshot(cfg.get("device","cpu"))}
+        if cfg["stream"]["kind"]=="event_complete":
+            from .event_complete import generate,evaluate
+            p=cfg["data"];_,_,_,truth=generate(cfg["seed"],p["n"],p["d"],p["stream_n"],p["development_n"],p["calibration_n"])
+            summary["event_complete_evaluator_only"]=evaluate(events,truth)
+            atomic_json(root/"event_truth_evaluator_only.json",truth)
         if cfg.get("eval",{}).get("stream_discovery",False):
             final_ids=[getattr(c,"id",c) for c in learner.components]
             summary["stream_discovery_evaluator_only"]=evaluate_stream(events,y,final_ids,cfg["eval"].get("recurrence_gap",50))
