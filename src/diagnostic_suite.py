@@ -75,6 +75,49 @@ def run_diagnostics(cfg,out):
         for name,fn in (("mmd2",mmd2),("energy2",energy2)):
             d=[fn(windows[i],windows[j]) for i,j in zip(ii,jj)]
             rows.append({"case":case,"method":name,"auc":float(roc_auc_score(target,d))})
-    result={"seed":cfg.get("seed",42),"cases":len(CASES),"comparisons":rows,
+    # Dedicated nonvector fixtures, with actual graph, tensor and persistence objects.
+    rows.extend(structured_diagnostics(rng,n))
+    result={"seed":cfg.get("seed",42),"cases":len(CASES)+3,"comparisons":rows,
             "note":"Diagnostic same/different window pair AUC only. Pairs are dependent; do not treat them as independent replicates. No semantic or continual-learning claim."}
     atomic_json(out,result);return result
+
+def structured_diagnostics(rng,n):
+    from .graph_transport import graph_degree
+    from .extended_distances import graph_spectrum
+    from .tensor_geometry import tucker_signature,tt_signature
+    from .registry import availability,resolve
+    result=[];truth=np.repeat([0,1],n);ii,jj=np.triu_indices(2*n,1);target=(truth[ii]!=truth[jj]).astype(int)
+    def evaluate(case,name,objects,fn):
+        try:
+            values=[float(fn(objects[i],objects[j])) for i,j in zip(ii,jj)]
+            result.append({"case":case,"method":name,"auc":float(roc_auc_score(target,values)),"status":"completed"})
+        except (ValueError,TypeError,ImportError,FloatingPointError) as e:
+            result.append({"case":case,"method":name,"auc":None,"status":"unavailable_or_rejected","reason":repr(e)})
+    graphs=[];tensors=[];clouds=[]
+    for k in (0,1):
+        for _ in range(n):
+            labels=np.repeat([0,1],8)
+            prob=np.where(labels[:,None]==labels[None,:],.75,.12) if k else np.full((16,16),.43)
+            g=np.triu((rng.random((16,16))<prob).astype(float),1);g+=g.T
+            graphs.append(g)
+            # Match marginal scale approximately; differ in multilinear rank.
+            a,b,c=(rng.normal(size=4) for _ in range(3))
+            x=np.einsum("i,j,k->ijk",a,b,c)
+            if k:
+                a,b,c=(rng.normal(size=4) for _ in range(3));x+=np.einsum("i,j,k->ijk",a,b,c)
+            tensors.append(x/max(np.linalg.norm(x),1e-12))
+            theta=rng.uniform(0,2*np.pi,48);rad=np.ones(48) if k else np.sqrt(rng.uniform(size=48))
+            clouds.append(np.c_[rad*np.cos(theta),rad*np.sin(theta)]+rng.normal(0,.02,(48,2)))
+    evaluate("graph","dist.graph_spectrum",graphs,graph_spectrum)
+    evaluate("graph","degree_profile",[np.sort(graph_degree(g)) for g in graphs],lambda a,b:np.linalg.norm(a-b))
+    evaluate("tensor","tucker_signature",[tucker_signature(x,(2,2,2)) for x in tensors],lambda a,b:np.linalg.norm(a-b))
+    evaluate("tensor","tt_signature",[tt_signature(x,(2,2)) for x in tensors],lambda a,b:np.linalg.norm(a-b))
+    try:
+        from ripser import ripser
+        diagrams=[ripser(x,maxdim=1)["dgms"][1] for x in clouds]
+        persistence=[float(np.max(d[:,1]-d[:,0])) if len(d) else 0. for d in diagrams]
+        evaluate("topology","max_h1_persistence",persistence,lambda a,b:abs(a-b))
+        if availability("dist.persistence_bottleneck")!="missing_dependency":
+            evaluate("topology","dist.persistence_bottleneck",diagrams,resolve("dist.persistence_bottleneck").function)
+    except ImportError as e:result.append({"case":"topology","method":"ripser_h1","auc":None,"status":"unavailable","reason":repr(e)})
+    return result

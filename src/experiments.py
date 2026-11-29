@@ -254,24 +254,33 @@ def feature_fn(cfg):
             encoder=LocalEncoder(m,cfg.get("device","cpu"))
         def extract(x): return encoder.extract(np.asarray(x)[None])[0]
         identity=encoder.weight_hash
+    bank=None
+    if encoder is not None and cfg.get("cache",{}).get("source_bank",False) and cfg["cluster"]["mode"]!="adaptive_view_selection":
+        from .observation_bank import ObservationBank
+        bank=ObservationBank(cfg["cache"].get("source_bank_root","cache/observation_bank"),cfg["model"],identity,cfg.get("device","cpu"))
+        if cfg["model"]["id"]=="dinov2_vitb14_reg":encoder.observation_bank=bank
     if cfg.get("views"):
-        extractor=ViewExtractor(encoder,cfg["views"],model_kind=cfg["model"]["id"])
+        extractor=ViewExtractor(encoder,cfg["views"],model_kind=cfg["model"]["id"],source_bank=bank)
         if cfg["cluster"]["mode"]=="adaptive_view_selection":
             def fn(x):return extractor.extract(x)
             fn.subset=extractor.extract_subset
             fn.observations=extractor.extract_observations
             return fn,identity
         fn=cached_feature_fn(cfg,extractor.extract,identity,True)
-        if not cfg.get("cache",{}).get("enabled",False):
+        if bank is not None or not cfg.get("cache",{}).get("enabled",False):
             # Bound methods cannot receive attributes; wrap the uncached callable.
             def fn(x):return extractor.extract(x)
             fn.observations=extractor.extract_observations
+        if bank is not None:fn.observation_bank=bank
         return fn,identity
     def apply(z):
         for step in cfg["transforms"]:
             z=resolve(step["id"],"transform").function(z,**step.get("params",{}))
         return np.asarray(z,dtype=float)
-    def transform(x):return apply(extract(x))
+    def transform(x):return apply(bank.probe(encoder,x,{"source":"embedding"})[0] if bank is not None else extract(x))
+    if bank is not None:
+        transform.observation_bank=bank
+        return transform,identity
     def batch_transform(xs):
         raw=encoder.extract(np.asarray(xs)) if encoder is not None else xs
         return [apply(z) for z in raw]
@@ -387,13 +396,15 @@ def run(cfg,resume=None,stop_after=None):
                 typed=transform.observations(x[idx],ids,(int(idx),),(t,t))
                 z=tuple(o.value if o is not None else None for o in typed)
             else:z=transform(x[idx])
+            learner_start=time.perf_counter()
             prediction=learner.predict(z)
             event=learner.observe(z,prediction)
+            learner_elapsed=time.perf_counter()-learner_start
             events.append({"t":t,"sample_id":int(idx),"prediction":prediction["id"],"new":prediction["new"],
                 "score":prediction["score"],"event":event["kind"],"assigned":event["id"],
                 "components":len(learner.components),"state_bytes_estimate":learner.nbytes(),
                 "structural_detail":json.dumps({k:v for k,v in event.items() if k not in ("kind","id")},allow_nan=False),
-                "latency_s":time.perf_counter()-ts})
+                "latency_s":time.perf_counter()-ts,"learner_latency_s":learner_elapsed,"extraction_latency_s":learner_start-ts})
             if cfg.get("eval",{}).get("view_provenance",False):
                 events[-1]["view_provenance"]=json.dumps([o.provenance() if o is not None else None for o in typed],allow_nan=False) if typed is not None else None
             if probes is not None: seen.add(int(y[idx]))
@@ -410,7 +421,7 @@ def run(cfg,resume=None,stop_after=None):
         with (root/"prequential.csv").open("w",newline="") as f:
             writer=csv.DictWriter(f,fieldnames=list(events[0])); writer.writeheader(); writer.writerows(events)
         with (root/"resources.csv").open("w",newline="") as f:
-            keys=["t","components","state_bytes_estimate","latency_s"]
+            keys=["t","components","state_bytes_estimate","latency_s","learner_latency_s","extraction_latency_s"]
             writer=csv.DictWriter(f,fieldnames=keys);writer.writeheader()
             writer.writerows({k:e[k] for k in keys} for e in events)
         if end<total:
@@ -438,9 +449,15 @@ def run(cfg,resume=None,stop_after=None):
             "state_bytes_estimate":learner.nbytes(),"rejected":learner.rejected,
             "development":{"semantic":semantic(y[dev],pred),"clustering":clustering(learner,dx,y[dev])},
             "stream_latency_s":float(sum(event["latency_s"] for event in events)),
+            "learner_latency_s":float(sum(event["learner_latency_s"] for event in events)),
+            "extraction_latency_s":float(sum(event["extraction_latency_s"] for event in events)),
             "runtime_this_invocation_s":time.perf_counter()-began,
             "official_test_evaluated":False,
             "process_resources_before":before_resources,"process_resources_after":resource_snapshot(cfg.get("device","cpu"))}
+        if hasattr(transform,"observation_bank"):
+            summary["observation_bank"]=transform.observation_bank.metrics()
+        if probes is not None and probes.history:
+            summary["retention_evaluator_only"]={k:probes.history[-1].get(k) for k in ("refit_forgetting","refit_bwt","fixed_initial_readout")}
         if cfg["stream"]["kind"]=="event_complete":
             from .event_complete import generate,evaluate
             p=cfg["data"];_,_,_,truth=generate(cfg["seed"],p["n"],p["d"],p["stream_n"],p["development_n"],p["calibration_n"])

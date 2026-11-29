@@ -49,7 +49,12 @@ class DINO:
         if source=="embedding": return self.extract(np.asarray(image)[None])[0],""
         x=self.preprocess(np.asarray(image)[None])
         from .parameter_geometry import PARAMETER_SOURCES,feature_parameter_probe
-        if source in PARAMETER_SOURCES:return feature_parameter_probe(self.model,x,spec,"dino")
+        if source in PARAMETER_SOURCES:
+            bank=getattr(self,"observation_bank",None)
+            def sketch_cache(descriptor,compute):
+                values,_=bank.get(image,descriptor,lambda:(tuple(v.detach().cpu().numpy() for v in compute()),""))
+                return tuple(torch.as_tensor(v,device=x.device) for v in values)
+            return feature_parameter_probe(self.model,x,spec,"dino",sketch_cache=sketch_cache if bank is not None else None)
         from .neural_probes_extra import FORWARD_SOURCES,module_probe,attention_probability_gradient,token_parameter_gradients
         if source in FORWARD_SOURCES:
             def rows(a):

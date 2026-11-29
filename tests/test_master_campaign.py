@@ -51,7 +51,7 @@ class MasterCampaignTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             s=run_diagnostics({"seed":42,"windows_per_regime":4},Path(d)/"diagnostic.json")
             self.assertGreater(s["cases"],10)
-            self.assertTrue(all(0<=q["auc"]<=1 for q in s["comparisons"]))
+            self.assertTrue(all(0<=q["auc"]<=1 for q in s["comparisons"] if q["auc"] is not None))
 
     def test_promotion_requires_matched_seed_groups(self):
         from src.focused_promotion import candidates,followup
@@ -96,3 +96,24 @@ class MasterCampaignTests(unittest.TestCase):
             p=Path(d);plan=initialize(p)
             self.assertTrue((p/"deferred_jobs.json").exists())
             self.assertLess(len(plan),560)
+
+    def test_observation_bank_and_detector_reuse(self):
+        import numpy as np
+        from src.observation_bank import ObservationBank
+        from src.detector_experiment import run_detector
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);b=ObservationBank(root/"bank",{"id":"fixture"},"abc")
+            calls=[]
+            def compute():calls.append(1);return (np.arange(4.),),"rows"
+            x=np.array([1.,2.])
+            a,align=b.get(x,{"source":"x"},compute)
+            c,align2=b.get(x,{"source":"x"},compute)
+            self.assertEqual(len(calls),1);self.assertEqual(align,align2)
+            self.assertTrue(np.array_equal(a[0],c[0]))
+            b.get(x,{"source":"y"},compute);self.assertEqual(len(calls),2)
+            cfg={"seed":42,"detector":{"id":"mosum","window":4},"horizon":24,"calibration_paths":19,"evaluation_paths":4,
+                 "alpha":.1,"shared_cache":str(root/"paths"),"output":str(root/"one")}
+            _,a=run_detector(cfg);cfg["output"]=str(root/"two");_,b=run_detector(cfg)
+            self.assertEqual(a["threshold"],b["threshold"])
+            self.assertEqual(a["null_alarm_fraction"],b["null_alarm_fraction"])
+            self.assertTrue(all(b["cache_hits"].values()))

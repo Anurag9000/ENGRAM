@@ -37,7 +37,11 @@ def resolve_config(row):
     for k in ("base",):
         if isinstance(cfg.get(k),str) and row["command"] in ("regime","particles","optimize","calibrate-structure","successive-halving","sweep","ablate"):
             cfg[k]=copy.deepcopy(base_config(cfg[k]))
-    return patches(cfg,row["patch"])
+    cfg=patches(cfg,row["patch"])
+    if row.get("evidence_tier") and row["command"] in ("train","offline") and cfg.get("model",{}).get("id")=="dinov2_vitb14_reg":
+        if cfg["cluster"]["mode"]!="adaptive_view_selection":cfg.setdefault("cache",{})["source_bank"]=True
+    if row.get("evidence_tier") and row["command"]=="detect":cfg["shared_cache"]="cache/detector_paths"
+    return cfg
 def validate_jobs(rows):
     ids=set()
     for r in rows:
@@ -351,6 +355,8 @@ def prepare_command(row,attempt,root,allow_download=False,device=None):
     else:
         if row["stage"]=="auxiliary_inference":
             model=read(Path(dep[0]["attempt"])/"encoder.json")["model"];cfg["model"]=model
+            # Independent frozen model sources only, never adaptive encoder state.
+            if row.get("evidence_tier"):cfg.setdefault("cache",{})["source_bank"]=True
         def set_output(v):
             if isinstance(v,dict):
                 if "data" in v and "model" in v:

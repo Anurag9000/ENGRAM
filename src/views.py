@@ -146,8 +146,9 @@ def validate_views(views,model):
     return views
 
 class ViewExtractor:
-    def __init__(self,encoder,views,model_kind=None):
+    def __init__(self,encoder,views,model_kind=None,source_bank=None):
         self.encoder=encoder
+        self.source_bank=source_bank
         self.model_kind=model_kind or ("identity" if encoder is None else "dinov2_vitb14_reg")
         self.views=validate_views(views,self.model_kind)
 
@@ -195,7 +196,7 @@ class ViewExtractor:
         elif source=="raw_pixels":
             value=np.asarray(x,float).reshape(-1,3)/255.; align="image_pixels"
         else:
-            value,align=self.encoder.probe(x,s)
+            value,align=self.source_bank.probe(self.encoder,x,s) if self.source_bank is not None else self.encoder.probe(x,s)
         a=finite(value)
         out=Observation(a,kind,axis_names(kind,a,align),align)
         cache[key]=out

@@ -89,7 +89,7 @@ def sketched_jacobian(fn,theta,dimension=256,seed=42,max_work_bytes=268435456,ma
 PARAMETER_SOURCES=("parameter_ntk","parameter_ggn","parameter_jacobian_spectrum",
                    "parameter_feature_fisher","parameter_virtual_update","parameter_third","parameter_optimizer","parameter_higher_derivative")+SKETCH_SOURCES
 
-def feature_parameter_probe(model,x,spec,forward_kind="standard"):
+def feature_parameter_probe(model,x,spec,forward_kind="standard",sketch_cache=None):
     """Exact selected-coordinate geometry of a fixed feature output map.
 
     For DINO the wrapped forward returns CLS features. No supervised head.
@@ -124,7 +124,11 @@ def feature_parameter_probe(model,x,spec,forward_kind="standard"):
     # Fixed squared feature-consistency loss, distinct from the cosine probe.
     loss=lambda y:.5*(y-target).square().sum()
     if source in SKETCH_SOURCES:
-        J,logits=sketched_jacobian(f,theta,spec.get("sketch_dimension",256),spec.get("seed",42),spec.get("max_work_bytes",268435456),spec.get("max_outputs",128))
+        def compute():return sketched_jacobian(f,theta,spec.get("sketch_dimension",256),spec.get("seed",42),spec.get("max_work_bytes",268435456),spec.get("max_outputs",128))
+        # Source name and synthetic categorical interpretation affect only the
+        # downstream contraction, not J or logits. All other settings retained.
+        descriptor={"type":"parameter_sketch","spec":{k:v for k,v in spec.items() if k not in ("source","categorical_feature")},"forward_kind":forward_kind}
+        J,logits=compute() if sketch_cache is None else sketch_cache(descriptor,compute)
         if source=="parameter_sketch_ntk":
             if len(J)**2>cap:raise MemoryError("Sketched kernel output cap")
             value=J@J.T
