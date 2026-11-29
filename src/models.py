@@ -69,10 +69,19 @@ class DINO:
         if source=="per_token_gradient":
             return token_parameter_gradients(self.model,lambda z:self.model.forward_features(z)["x_norm_patchtokens"],x,spec)
         if source in ("patch_tokens","cls_token","register_tokens"):
+            import os
+            keys={"patch_tokens":"x_norm_patchtokens","cls_token":"x_norm_clstoken","register_tokens":"x_norm_regtokens"}
+            bank=getattr(self,"observation_bank",None)
+            if bank is not None and os.environ.get("ENGRAM_OMEGA")=="1" and set(spec)=={"source"}:
+                def compute():
+                    with torch.no_grad():
+                        f=self.model.forward_features(x)
+                    return tuple(f[k][0].detach().cpu().numpy() for k in keys.values()),""
+                values,_=bank.get(image,{"type":"omega_exact_token_tuple","keys":list(keys.values())},compute)
+                return values[list(keys).index(source)],"patch_tokens" if source=="patch_tokens" else ""
             with torch.no_grad():
                 f=self.model.forward_features(x)
-            key={"patch_tokens":"x_norm_patchtokens","cls_token":"x_norm_clstoken","register_tokens":"x_norm_regtokens"}[source]
-            return f[key][0].detach().cpu().numpy(),"patch_tokens" if source=="patch_tokens" else ""
+            return f[keys[source]][0].detach().cpu().numpy(),"patch_tokens" if source=="patch_tokens" else ""
         if source in ("activation","preactivation","qkv","attention","firing_mask","topk_activation"):
             values=[]
             module=self.model.get_submodule(spec["module"])

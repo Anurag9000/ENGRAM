@@ -203,6 +203,20 @@ class ViewExtractor:
         return out
 
     def eval(self,s,x,cache):
+        # Opt-in common-subexpression sharing only for explicitly reviewed,
+        # deterministic builtins. The cache lives for the current observation.
+        import os
+        if os.environ.get("ENGRAM_OMEGA")!="1" or "source" in s:
+            return self._eval(s,x,cache)
+        from .omega_campaign import pure_expression
+        if not pure_expression(s):return self._eval(s,x,cache)
+        from copy import deepcopy
+        from .utils import fingerprint
+        key=("omega_expression",fingerprint(s))
+        if key not in cache:cache[key]=deepcopy(self._eval(s,x,cache))
+        return deepcopy(cache[key])
+
+    def _eval(self,s,x,cache):
         if "source" in s: return self.source(s,x,cache)
         op=s["op"]; p=s.get("params",{})
         if "inputs" in s:

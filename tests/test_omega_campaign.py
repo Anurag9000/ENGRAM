@@ -42,3 +42,26 @@ class OmegaTests(unittest.TestCase):
         self.assertEqual(ultra,omega)
         groups=compile_bundles(omega)
         self.assertEqual(sorted(j for b in groups for j in b["jobs"]),sorted(r["id"] for r in omega))
+
+    def test_pure_expression_gate(self):
+        from src.omega_campaign import pure_expression
+        source={"source":"embedding"}
+        self.assertTrue(pure_expression({"op":"mean","input":source}))
+        self.assertTrue(pure_expression({"op":"outer","inputs":[source,source]}))
+        self.assertFalse(pure_expression({"op":"mean","input":{"op":"unknown","input":source}}))
+        self.assertFalse(pure_expression({"op":"mean"}))
+
+    def test_expression_cache_isolated(self):
+        from unittest.mock import patch
+        from src.views import ViewExtractor
+        from src.observation_contract import Observation
+        extractor=object.__new__(ViewExtractor)
+        spec={"op":"mean","input":{"source":"embedding"}}
+        cache={}
+        value=Observation(np.array([1.,2.]),"vector",("feature",),"")
+        with patch.dict("os.environ",{"ENGRAM_OMEGA":"1"}),patch.object(extractor,"_eval",return_value=value) as f:
+            a=extractor.eval(spec,np.ones(2),cache)
+            a.value[:]=9
+            b=extractor.eval(spec,np.ones(2),cache)
+            np.testing.assert_array_equal(b.value,[1.,2.])
+            self.assertEqual(f.call_count,1)

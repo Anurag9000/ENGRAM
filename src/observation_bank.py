@@ -22,8 +22,11 @@ class ObservationBank:
         self.root=Path(root)/fingerprint(self.identity);self.root.mkdir(parents=True,exist_ok=True)
         self.max_entry_bytes=max_entry_bytes;self.max_bytes=max_bytes;self.used=sum(p.stat().st_size for p in self.root.rglob("*.npz"))
         self.hits=0;self.misses=0;self.skipped=0;self.compute_s=0.;self.logical_compute_s=0.
+        self.by_type={}
     def get(self,x,descriptor,compute):
         # Only the current observation, never sample labels, stream suffix or fitted state.
+        category=str(descriptor.get("type","other")) if isinstance(descriptor,dict) else "other"
+        counts=self.by_type.setdefault(category,{"hits":0,"misses":0})
         key=fingerprint({"input_hash":array_hash(x),"descriptor":descriptor})
         p=self.root/key[:2]/(key+".npz")
         if p.exists():
@@ -31,12 +34,12 @@ class ObservationBank:
                 values=tuple(z["v"+str(i)] for i in range(int(z["n"])))
                 align=str(z["alignment"]);elapsed=float(z["compute_s"])
             if not values or not all(np.isfinite(a).all() for a in values):raise ValueError("Invalid cached observation")
-            self.hits+=1;self.logical_compute_s+=elapsed
+            self.hits+=1;counts["hits"]+=1;self.logical_compute_s+=elapsed
             return values,align
         begin=time.perf_counter();values,align=compute();elapsed=time.perf_counter()-begin
         values=tuple(np.asarray(v) for v in values)
         if not values or not all(a.dtype.kind in "biufc" and np.isfinite(a).all() for a in values):raise ValueError("Invalid frozen observation")
-        self.misses+=1;self.compute_s+=elapsed;self.logical_compute_s+=elapsed
+        self.misses+=1;counts["misses"]+=1;self.compute_s+=elapsed;self.logical_compute_s+=elapsed
         size=sum(a.nbytes for a in values)
         if size<=self.max_entry_bytes and size+4096+self.used<=self.max_bytes:
             p.parent.mkdir(parents=True,exist_ok=True);tmp=p.with_name(p.name+"."+str(os.getpid())+".tmp")
@@ -54,4 +57,5 @@ class ObservationBank:
     def metrics(self):
         return {"hits":self.hits,"misses":self.misses,"skipped_writes":self.skipped,"stored_bytes":self.used,
                 "actual_compute_seconds":self.compute_s,"logical_uncached_seconds":self.logical_compute_s,
+                "by_descriptor_type":self.by_type,
                 "note":"Historical miss timings are estimates, not measured cold-run comparisons. Nested sketches are separately cached; logical time may double count nested work."}

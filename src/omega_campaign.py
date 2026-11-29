@@ -10,6 +10,21 @@ from .provenance import capture_rng, restore_rng
 
 _ACTIVE = ContextVar("omega_worker", default=None)
 GROUPABLE = {"train","offline","multiview-offline","detect"}
+PURE_BUILTINS={"concat","difference","product","ratio","outer","joint_tokens",
+    "cross_covariance","flatten","mean","quantiles","summary","scalar_sample",
+    "covariance","gram","row_projection","sequence","column","discretize",
+    "tensor_reshape","positive"}
+
+def pure_expression(spec):
+    """Allow only closed, reviewed deterministic expression trees.
+    Source calls already share the existing per-observation source cache.
+    Arbitrary registered operators, fitted transforms and estimators are
+    deliberately excluded until independently reviewed.
+    """
+    if "source" in spec:return True
+    if spec.get("op") not in PURE_BUILTINS:return False
+    children=spec.get("inputs",[spec.get("input")])
+    return bool(children) and all(isinstance(c,dict) and pure_expression(c) for c in children)
 
 def compile_bundles(rows):
     """Affinity hints only: not numerical equivalences or completed evidence."""
