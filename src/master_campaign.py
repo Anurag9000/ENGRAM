@@ -33,7 +33,7 @@ def patches(cfg,changes):
 def base_config(path):return read(ROOT/path)
 
 def resolve_config(row):
-    cfg=copy.deepcopy(base_config(row["config"])) if row["config"] else {}
+    cfg=copy.deepcopy(row["inline_config"]) if "inline_config" in row else copy.deepcopy(base_config(row["config"])) if row["config"] else {}
     for k in ("base",):
         if isinstance(cfg.get(k),str) and row["command"] in ("regime","particles","optimize","calibrate-structure","successive-halving","sweep","ablate"):
             cfg[k]=copy.deepcopy(base_config(cfg[k]))
@@ -173,6 +173,11 @@ def state(root,row):
     return read(p) if p.exists() else {"status":row.get("preflight_status","blocked" if row["command"]=="blocked" else "pending"),"reason":row.get("preflight_reason",""),"attempts":0}
 def save(root,row,s):atomic_json(state_path(root,row["id"]),s)
 def initialize(root,include_typed=True,suite="focused"):
+    if suite=="followup":
+        m=read(root/"manifest.json");rows=read(root/"jobs.json")
+        if m["suite"]!=suite or m["code_hash"]!=code_identity() or m["jobs_hash"]!=fingerprint(rows) or m["receipt_hash"]!=fingerprint(read(root/"selection_receipt.json")):
+            raise ValueError("Follow-up provenance mismatch")
+        return validate_jobs(rows)
     if suite not in ("focused","exhaustive"):raise ValueError("Unknown campaign suite")
     if suite=="focused":include_typed=False
     root.mkdir(parents=True,exist_ok=True)
@@ -448,6 +453,13 @@ def main(args):
     if args.action=="run":
         if args.max_jobs is not None and args.max_jobs<1:raise ValueError("Positive max jobs required")
         result=execute(root,rows,args.max_jobs,args.stage,args.allow_real,args.allow_download,args.approvals,args.retry,args.device)
+    elif args.action=="propose":
+        from .focused_promotion import propose
+        result=propose(root,rows,root/"promotion_candidates.json")
+    elif args.action=="promote":
+        from .focused_promotion import followup
+        if not args.selection or not args.followup_ledger:raise ValueError("Provide --selection and --followup-ledger")
+        result=followup(root,rows,args.followup_ledger,args.selection,args.fidelity)
     elif args.action=="report":
         result=aggregate_results(root,rows,root/"reports",include_final=args.include_final_results)
     else:result=summarize(root,rows)
@@ -456,8 +468,9 @@ def main(args):
 
 def parser(p):
     p.add_argument("--ledger",default="runs/master_focused")
-    p.add_argument("--suite",choices=["focused","exhaustive"],default="focused")
-    p.add_argument("--action",choices=["plan","run","status","report"],default="plan")
+    p.add_argument("--suite",choices=["focused","exhaustive","followup"],default="focused")
+    p.add_argument("--action",choices=["plan","run","status","report","propose","promote"],default="plan")
+    p.add_argument("--selection");p.add_argument("--followup-ledger");p.add_argument("--fidelity",choices=["intermediate","full"],default="full")
     p.add_argument("--include-final-results",action="store_true",help="Explicitly include already completed locked final evaluations in separate report file")
     p.add_argument("--static-only",action="store_true",help="Omit generated typed views; use a separate ledger")
     p.add_argument("--max-jobs",type=int);p.add_argument("--stage")

@@ -81,4 +81,10 @@ def aggregate_results(root,rows,out,include_final=False):
             "label_free_selection_rows":len(selection),"failure_records":len(failures),
             "locked_final_records":len(final) if include_final else None,
             "note":"Protocol-separated result index. Final results excluded unless explicitly requested; no automatic promotion from final labels."}
+    evidence=defaultdict(list)
+    for r in rows:
+        p=root/"state"/(r["id"]+".json")
+        state=read(p) if p.exists() else {"status":r.get("preflight_status","blocked" if r["command"]=="blocked" else "pending")}
+        for h in r.get("hypotheses",[]):evidence[h].append({"job":r["id"],"status":state["status"],"stage":r["stage"],"run":state.get("run")})
+    atomic_json(out/"evidence_ledger.json",{"hypotheses":dict(evidence),"note":"Execution status and evidence pointers only; completion does not prove a scientific hypothesis."})
     atomic_json(out/"campaign_summary.json",result);return result

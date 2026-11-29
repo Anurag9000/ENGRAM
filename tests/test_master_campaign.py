@@ -52,3 +52,26 @@ class MasterCampaignTests(unittest.TestCase):
             s=run_diagnostics({"seed":42,"windows_per_regime":4},Path(d)/"diagnostic.json")
             self.assertGreater(s["cases"],10)
             self.assertTrue(all(0<=q["auc"]<=1 for q in s["comparisons"]))
+
+    def test_promotion_requires_matched_seed_groups(self):
+        from src.focused_promotion import candidates,followup
+        from src.utils import atomic_json
+        from src.experiments import DEFAULT
+        import copy
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);rows=[]
+            for mode in ("dp_means","hybrid"):
+                for seed in (42,43,44):
+                    id=mode+str(seed);run=root/id;cfg=copy.deepcopy(DEFAULT)
+                    cfg["seed"]=seed;cfg["cluster"]={"mode":mode,"penalty":.4,"exemplars":5 if mode=="hybrid" else 0}
+                    atomic_json(run/"config.json",cfg)
+                    atomic_json(run/"manifest.json",{"data_hash":str(seed),"split_hashes":{"stream":str(seed)}})
+                    atomic_json(run/"summary.json",{"label_free_selection":{"relative_mse":.5,"coverage":.9,"target":"raw"},"state_bytes_estimate":100,"stream_latency_s":1.})
+                    atomic_json(root/"state"/(id+".json"),{"status":"completed","run":str(run)})
+                    rows.append({"id":id,"command":"train","stage":"core_stream","deps":[],"hypotheses":["H02"]})
+            c=candidates(root,rows);self.assertEqual(len(c),2)
+            sel=root/"selection.json";atomic_json(sel,{"candidates":[r["candidate"] for r in c]})
+            res=followup(root,rows,root/"next",sel,"intermediate")
+            self.assertEqual(res["training_runs"],6)
+            p=initialize(root/"next",suite="followup");self.assertEqual(len(p),6)
+            self.assertTrue(all(r["gate"]=="confirm_synthetic" for r in p))
