@@ -92,15 +92,15 @@
     "configs/variational_dp.json",
     "configs/vectorized_dp.json"
   ],
-  "rows": 6868,
+  "rows": 10747,
   "by_command": {
     "coverage": 1,
     "test": 1,
     "audit-protocols": 1,
     "ablate": 1,
-    "train": 2007,
-    "calibrate": 2007,
-    "evaluate": 2007,
+    "train": 3075,
+    "calibrate": 3075,
+    "evaluate": 3075,
     "sweep": 3,
     "deep-image": 30,
     "detect": 285,
@@ -116,7 +116,7 @@
     "plan-campaign": 1,
     "calibrate-structure": 1,
     "successive-halving": 1,
-    "offline": 213,
+    "offline": 888,
     "multiview-offline": 36,
     "auxiliary-fixture": 51,
     "lock": 60,
@@ -159,6 +159,10 @@
     "real_neural_probes": 441,
     "real_neural_geometry": 108,
     "confirmatory_synthetic": 180,
+    "real_offline_comparator": 639,
+    "real_full_fixed_k_control": 36,
+    "real_frozen_control": 108,
+    "matched_configured_streams": 3096,
     "results": 1
   }
 }

@@ -15,7 +15,7 @@ class MasterCampaignTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);rows=initialize(root,False)
             # Select one small training and its standalone inference jobs.
-            t=next(r for r in rows if r["command"]=="train" and r["gate"]=="none" and not r["deps"])
+            t=next(r for r in rows if r["command"]=="train" and r["gate"]=="none" and not r["deps"] and not r.get("preflight_status"))
             sub=[t]+[r for r in rows if r["command"] in ("calibrate","evaluate") and t["id"] in r["deps"]]
             result=execute(root,sub)
             self.assertEqual(result["counts"],{"completed":3})
@@ -31,3 +31,12 @@ class MasterCampaignTests(unittest.TestCase):
             self.assertEqual(run_probe("dist.l2",p/"probe.json")["status"],"completed")
             self.assertIsNotNone(probe_plan("cluster.dp_means"))
             self.assertEqual(aggregate_results(p,[],p/"report")["result_records"],0)
+
+    def test_aligned_window_expansion(self):
+        from src.master_campaign import window_expansion
+        from src.registry import rows
+        plan,rejected=window_expansion(rows())
+        self.assertGreater(len(plan),0)
+        self.assertTrue(any(r["patch"]["window_views"][0]["expression"].get("op")=="interaction.dhsic" and
+                            len(r["patch"]["window_views"][0]["expression"].get("inputs",[]))==4 for r in plan))
+        self.assertTrue(all(r["command"]=="regime" for r in plan))

@@ -5,7 +5,8 @@ attempt logs and output manifests are stored under an ignored run directory.
 One writer at a time; interruption is recorded and retries use new attempts.
 """
 import argparse,copy,csv,json,os,sys,subprocess,time
-from collections import Counter
+from collections import Counter,defaultdict
+from functools import lru_cache
 from pathlib import Path
 from .utils import atomic_json,fingerprint,environment
 from .provenance import code_identity
@@ -27,11 +28,14 @@ def patches(cfg,changes):
             d=d[k]
         d[path[-1]]=copy.deepcopy(value)
     return cfg
+@lru_cache(maxsize=128)
+def base_config(path):return read(ROOT/path)
+
 def resolve_config(row):
-    cfg=read(ROOT/row["config"]) if row["config"] else {}
+    cfg=copy.deepcopy(base_config(row["config"])) if row["config"] else {}
     for k in ("base",):
         if isinstance(cfg.get(k),str) and row["command"] in ("regime","particles","optimize","calibrate-structure","successive-halving","sweep","ablate"):
-            cfg[k]=read(ROOT/cfg[k])
+            cfg[k]=copy.deepcopy(base_config(cfg[k]))
     return patches(cfg,row["patch"])
 def validate_jobs(rows):
     ids=set()
@@ -84,12 +88,88 @@ def typed_rows():
             if len({fingerprint(v["expression"]) for v in subset})!=order:continue
             for seed in (42,43,44):
                 append(list(subset),seed,"typed_multiview")
+    # Explicit recursive algebra on four equal-width vector expressions.
+    from itertools import permutations,product
+    src={"source":"embedding"}
+    pool=[src,{"op":"transform.abs","input":src},{"op":"transform.unit","input":src},
+          {"op":"transform.countsketch","input":src,"params":{"dimension":8,"seed":42}}]
+    expr=[]
+    for a,b in permutations(pool,2):
+        for op in ("concat","difference","product","ratio","outer"):
+            expr.append({"op":op,"inputs":[a,b]})
+    for order in (3,4):
+        for subset in combinations(pool,order):
+            for op in ("concat","product"):
+                q=subset[0]
+                for v in subset[1:]:q={"op":op,"inputs":[q,v]}
+                expr.append(q)
+    # A bounded second statistic layer, preserving explicitly declared axes.
+    for q in expr[:]:
+        expr.append({"op":"summary" if q["op"]!="outer" else "stat.spectral_entropy","input":q})
+    algebra,invalid=view_catalog({"expressions":expr,"distances":["dist.l1","dist.l2sq","dist.cosine","dist.frobenius"]},"identity")
+    rejected+=invalid
+    for v in algebra:
+        for seed in (42,43,44):append([v],seed,"typed_recursive_interactions")
+    window_rows,window_rejected=window_expansion(reg)
+    out+=window_rows;rejected+=window_rejected
     return out,reg,rejected
+
+def window_expansion(reg):
+    """Finite aligned-window unary, binary and higher-order grammar.
+
+    Directional order is preserved. We intentionally use a declared four-view
+    pool and a limited compatible metric set, not an infinite recursive grid.
+    """
+    from itertools import product,permutations
+    from .views import output_kind,compatible
+    from .search import view_catalog
+    from .registry import resolve
+    import inspect
+    w={"source":"window"}
+    projected=[w]+[{"op":"row_projection","input":w,"params":{"dimension":4,"seed":seed}} for seed in (42,43,44)]
+    columns=[{"op":"column","input":w,"params":{"index":i}} for i in (0,1,2)]
+    discrete=[{"op":"discretize","input":v,"params":{"edges":[-.5,0.,.5]}} for v in projected[:3]]
+    matrices=[{"op":"shrink_covariance","input":v,"params":{"shrink":.2}} for v in projected[1:]]
+    pool=projected+columns+discrete+matrices
+    expr=list(pool)+[{"op":"summary","input":w},{"op":"covariance","input":w},
+          {"op":"subspace","input":w,"params":{"rank":2}},{"op":"gram","input":w}]
+    for r in reg:
+        if r["family"] in ("statistic","representation","transform") and r["mode"]=="stateless" and len(r["inputs"])==1:
+            for v in (w,columns[0],discrete[0],matrices[0]):
+                expr.append({"op":r["id"],"input":v})
+        if r["family"]!="interaction" or r["mode"]!="stateless" or r["output"] not in ("scalar","vector","matrix","psd","spd"):continue
+        m=resolve(r["id"])
+        if m.function is None:continue
+        arities=(2,3,4) if r["id"]=="interaction.dhsic" else (len(r["inputs"]),)
+        for n in arities:
+            if n<2 or n>4:continue
+            expected=["paired_matrix"]*n if r["id"]=="interaction.dhsic" else r["inputs"]
+            choices=[]
+            for kind in expected:
+                choices.append([v for v in pool if compatible(output_kind(v,"window"),kind) or
+                                (output_kind(v,"window")=="empirical_set" and kind=="paired_matrix")])
+            for group in product(*choices):
+                if len({fingerprint(v) for v in group})<2:continue
+                try:inspect.signature(m.function).bind(*([None]*n))
+                except (ValueError,TypeError):continue
+                expr.append({"op":r["id"],"inputs":list(group)})
+    for a,b in permutations(projected,2):
+        expr.extend([{"op":"joint_tokens","inputs":[a,b]},{"op":"cross_covariance","inputs":[a,b]}])
+    distances=["dist.l1","dist.l2sq","dist.cosine","dist.frobenius","dist.bures2",
+               "dist.log_euclidean","dist.mmd2","dist.energy2","dist.wasserstein1","dist.ks","dist.principal_angles"]
+    catalog,invalid=view_catalog({"expressions":expr,"distances":distances},"window")
+    result=[]
+    for v in catalog:
+        for seed in (42,43,44):
+            result.append({"id":f"W{len(result)+1:07d}","stage":"typed_window_interactions","command":"regime","config":"configs/regime.json",
+                           "patch":{"base.seed":seed,"window_views":[v]},"params":{},"algorithm":"","gate":"none","deps":[],
+                           "note":"Aligned trailing-window typed experiment, separate regime task."})
+    return result,invalid
 
 def state_path(root,id):return root/"state"/(id+".json")
 def state(root,row):
     p=state_path(root,row["id"])
-    return read(p) if p.exists() else {"status":"blocked" if row["command"]=="blocked" else "pending","attempts":0}
+    return read(p) if p.exists() else {"status":row.get("preflight_status","blocked" if row["command"]=="blocked" else "pending"),"reason":row.get("preflight_reason",""),"attempts":0}
 def save(root,row,s):atomic_json(state_path(root,row["id"]),s)
 def initialize(root,include_typed=True):
     root.mkdir(parents=True,exist_ok=True)
@@ -118,20 +198,88 @@ def initialize(root,include_typed=True):
                 "patch":{"method":r["id"]},"params":{},"algorithm":"","gate":"none","deps":[],
                 "note":"Finite numeric fixture; not original-paper fidelity."})
         inventory.append({**r,"fixture_job":probe_id,"fixture_not_scheduled_reason":reason})
-    rows=probes+rows
+    pre=[r for r in rows if r["stage"] in ("preflight","prepare_assets","extract_assets")]
+    rows=pre+probes+[r for r in rows if r["stage"] not in ("preflight","prepare_assets","extract_assets")]
     reg=inventory
     # Report runs only after training/search rows, even dynamically generated.
     rows=validate_jobs([r for r in rows if r["command"]!="report"]+[r for r in rows if r["command"]=="report"])
+    reg=preflight_rows(rows,reg)
     atomic_json(root/"jobs.json",rows)
     atomic_json(root/"registry_inventory.json",reg)
     with (root/"registry_ledger.csv").open("w",newline="") as f:
-        w=csv.writer(f);w.writerow(["id","family","mode","availability","fixture_job","reason"])
-        for r in reg:w.writerow([r["id"],r["family"],r["mode"],r["availability"],r["fixture_job"],r["fixture_not_scheduled_reason"]])
+        w=csv.writer(f);w.writerow(["id","family","mode","availability","fixture_job","reason","linked_job_count","example_job_ids"])
+        for r in reg:w.writerow([r["id"],r["family"],r["mode"],r["availability"],r["fixture_job"],r["fixture_not_scheduled_reason"],r["linked_job_count"],";".join(r["example_job_ids"])])
     atomic_json(root/"typed_rejections.json",rejected)
     atomic_json(p,{"schema":1,"code_hash":code_identity(),"spec_hash":fingerprint(jobs()),"jobs_hash":fingerprint(rows),
                    "typed":include_typed,"environment":environment(),"scope":read(SCOPE),
                    "note":"Registry inventory is not a job count. Typed candidates may fail data-dependent conditions. Nested searches record their own child ledgers/results."})
     return rows
+
+def preflight_rows(rows,reg):
+    """Check configured signatures/types without loading real data or model weights."""
+    from .registry import METHODS,resolve,availability
+    from .experiments import validate
+    from .views import validate_views
+    from .sequential import detector
+    from .campaign import method_ids
+    from .utils import fingerprint
+    import inspect
+    links=defaultdict(list);cache={}
+    def source_ids(v):
+        ids=set()
+        if isinstance(v,dict):
+            if "source" in v:
+                k="obs."+str(v["source"])
+                if k in METHODS:ids.add(k)
+            for q in v.values():ids.update(source_ids(q))
+        elif isinstance(v,list):
+            for q in v:ids.update(source_ids(q))
+        return ids
+    def check_expression(v):
+        if not isinstance(v,dict):return
+        if "op" in v and v["op"] in METHODS:
+            m=resolve(v["op"]);n=len(v.get("inputs",[])) if "inputs" in v else 1
+            if m.function is not None:
+                try:sig=inspect.signature(m.function)
+                except (ValueError,TypeError):sig=None
+                if sig is not None:sig.bind(*([None]*n),**v.get("params",{}))
+        for k in ("input","inputs"):
+            if k in v:
+                for q in (v[k] if isinstance(v[k],list) else [v[k]]):check_expression(q)
+    for r in rows:
+        cmd=r["command"];cfg=resolve_config(r);ids=method_ids(cfg)|source_ids(cfg)
+        if r["algorithm"]:
+            for key in ("offline."+r["algorithm"],"cluster."+r["algorithm"],"offline."+r["algorithm"]+"_image"):
+                if key in METHODS:ids.add(key)
+        if cmd=="method-probe":ids.add(r["patch"]["method"])
+        if cmd=="detect":
+            k="temporal."+cfg["detector"]["id"]
+            if k in METHODS:ids.add(k)
+        if cmd=="auxiliary-fixture":
+            k="model."+r["patch"]["model"]
+            if k in METHODS:ids.add(k)
+        for id in ids:links[id].append(r["id"])
+        missing=sorted(k for k in ids if availability(k)=="missing_dependency")
+        if missing:
+            r.update(preflight_status="unavailable",preflight_reason="Missing optional dependencies: "+", ".join(missing));continue
+        if cmd not in ("train","offline","multiview-offline","latent","subspace","regime","particles","prepare","extract","detect") or r["stage"]=="auxiliary_inference":continue
+        key=fingerprint([cmd,cfg,r["algorithm"],r["params"]])
+        if key not in cache:
+            try:
+                if cmd=="detect":detector(cfg["detector"])
+                elif cmd in ("regime","particles"):
+                    validate(cfg["base"])
+                    if cmd=="regime":
+                        validate_views(cfg["window_views"],"window")
+                        for v in cfg["window_views"]:check_expression(v["expression"])
+                else:
+                    validate(cfg)
+                    for v in cfg.get("views",[]):check_expression(v["expression"])
+                cache[key]=None
+            except (ImportError,ModuleNotFoundError) as e:cache[key]=("unavailable",repr(e))
+            except Exception as e:cache[key]=("rejected",repr(e))
+        if cache[key]:r.update(preflight_status=cache[key][0],preflight_reason=cache[key][1])
+    return [{**r,"linked_job_count":len(links[r["id"]]),"example_job_ids":links[r["id"]][:10]} for r in reg]
 
 def summarize(root,rows):
     counts=Counter();stages=Counter();registry=read(root/"registry_inventory.json")
@@ -144,7 +292,8 @@ def summarize(root,rows):
                         ";".join(r["deps"]),s.get("reason",r["note"]),s.get("run","")])
     os.replace(root/"job_ledger.csv.tmp",root/"job_ledger.csv")
     result={"total":len(rows),"counts":dict(counts),"by_stage":{a+"."+b:n for (a,b),n in stages.items()},
-            "registry_identifiers":len(registry),"typed_rejections":len(read(root/"typed_rejections.json"))}
+            "registry_identifiers":len(registry),"registry_ids_with_linked_jobs":sum(r.get("linked_job_count",0)>0 for r in registry),
+            "typed_rejections":len(read(root/"typed_rejections.json"))}
     atomic_json(root/"progress.json",result);return result
 
 def prepare_command(row,attempt,root,allow_download=False,device=None):
