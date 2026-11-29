@@ -1,0 +1,104 @@
+{
+  "review_note": "REPLACE: specify why each alternative meets the scientific requirement, mandatory controls, uncertainty/replication and identifiability. Empty alternatives intentionally fail closed.",
+  "max_nodes": 10000,
+  "mandatory": [],
+  "costs": {},
+  "requirements": [
+    {
+      "id": "H01-review",
+      "hypothesis": "H01",
+      "question": "Historical reconstruction and fixed-K reference",
+      "alternatives": []
+    },
+    {
+      "id": "H02-review",
+      "hypothesis": "H02",
+      "question": "Autonomous unknown-K discovery and Bayesian/geometry comparison",
+      "alternatives": []
+    },
+    {
+      "id": "H03-review",
+      "hypothesis": "H03",
+      "question": "Prototype/exemplar and memory-budget effects",
+      "alternatives": []
+    },
+    {
+      "id": "H04-review",
+      "hypothesis": "H04",
+      "question": "Neural observable and auxiliary objective information",
+      "alternatives": []
+    },
+    {
+      "id": "H05-review",
+      "hypothesis": "H05",
+      "question": "Distribution, covariance, subspace, graph, topology, tensor and manifold statistics",
+      "alternatives": []
+    },
+    {
+      "id": "H06-review",
+      "hypothesis": "H06",
+      "question": "Pairwise, higher-order, recursive dependence and weak-view synergy",
+      "alternatives": []
+    },
+    {
+      "id": "H07-review",
+      "hypothesis": "H07",
+      "question": "Distinct clustering and inference families, including overlapping features",
+      "alternatives": []
+    },
+    {
+      "id": "H08-review",
+      "hypothesis": "H08",
+      "question": "Temporal monitoring and calibrated regime evidence",
+      "alternatives": []
+    },
+    {
+      "id": "H09-review",
+      "hypothesis": "H09",
+      "question": "Multiview fusion, complementarity and adaptive acquisition",
+      "alternatives": []
+    },
+    {
+      "id": "H10-review",
+      "hypothesis": "H10",
+      "question": "Lifecycle, structural confirmation, persistent identity and retirement",
+      "alternatives": []
+    },
+    {
+      "id": "H11-review",
+      "hypothesis": "H11",
+      "question": "Continual adaptation, recurrence, drift and retention",
+      "alternatives": []
+    },
+    {
+      "id": "H12-review",
+      "hypothesis": "H12",
+      "question": "Resource cost and matched frozen/no-update controls",
+      "alternatives": []
+    },
+    {
+      "id": "H13-review",
+      "hypothesis": "H13",
+      "question": "Real data and independent benchmark generalization",
+      "alternatives": []
+    },
+    {
+      "id": "H14-review",
+      "hypothesis": "H14",
+      "question": "Frozen semantic calibration, coverage and evaluator separation",
+      "alternatives": []
+    },
+    {
+      "id": "H15-review",
+      "hypothesis": "H15",
+      "question": "Independent confirmation and locked final inference",
+      "alternatives": []
+    },
+    {
+      "id": "H16-review",
+      "hypothesis": "H16",
+      "question": "Numerical, causal, provenance and compatibility verification",
+      "alternatives": []
+    }
+  ]
+}

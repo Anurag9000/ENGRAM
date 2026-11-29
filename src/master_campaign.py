@@ -410,7 +410,7 @@ def prepare_command(row,attempt,root,allow_download=False,device=None):
     return args,cfg
 
 def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=False,
-            approvals=None,retry=False,device=None,omega=False):
+            approvals=None,retry=False,device=None,omega=False,selected=None):
     approved=set(read(approvals).get("job_ids",[])) if approvals else set()
     known={r["id"] for r in rows}
     if not approved<=known:raise ValueError("Unknown approval IDs")
@@ -418,6 +418,7 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
     fd=os.open(root/"writer.lock",os.O_CREAT|os.O_EXCL|os.O_WRONLY)
     os.write(fd,str(os.getpid()).encode());os.close(fd)
     executed=0
+    subprocess_jobs=0
     worker=None
     try:
         if omega:
@@ -426,6 +427,7 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
         for row in rows:
             if max_jobs is not None and executed>=max_jobs:break
             if stage and row["stage"]!=stage:continue
+            if selected is not None and row["id"] not in selected:continue
             s=state(root,row);status=s["status"];id=row["id"];cmd=row["command"]
             if row.get("canonical_job"):continue
             if cmd=="blocked" or status=="completed" and cmd!="report" or status in ("failed","running","unavailable","rejected") and not retry:continue
@@ -456,6 +458,7 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
                         returncode=0
                     else:
                         env={**os.environ,"ENGRAM_OMEGA":"1"} if omega else None
+                        subprocess_jobs+=1
                         returncode=subprocess.run(args,cwd=ROOT,stdout=stdout,stderr=stderr,check=False,env=env).returncode
                 s["returncode"]=returncode
                 if returncode:raise RuntimeError("Child command exited "+str(returncode))
@@ -481,16 +484,28 @@ def execute(root,rows,max_jobs=None,stage=None,allow_real=False,allow_download=F
             except Exception as e:s["status"]="failed";s["reason"]=repr(e)
             s["ended"]=time.time();save(root,row,s);executed+=1
             print(id,row["stage"],s["status"],flush=True)
-        if worker is not None:atomic_json(root/"omega_runtime.json",worker.metrics())
+        if worker is not None:
+            metrics={**worker.metrics(),"subprocess_jobs":subprocess_jobs,"attempted_rows":executed}
+            atomic_json(root/"omega_runtime.json",metrics)
+            atomic_json(root/"omega_invocations"/(str(time.time_ns())+".json"),metrics)
         return summarize(root,rows)
     finally:(root/"writer.lock").unlink(missing_ok=True)
 
 def main(args):
     root=Path(args.ledger or ("runs/master_omega" if args.suite=="omega" else "runs/master_ultra")).resolve()
     rows=initialize(root,not args.static_only,args.suite)
+    selected=None
+    if args.bundle:
+        if args.suite!="omega" or args.action!="run" or args.stage:raise ValueError("--bundle requires Omega run and no --stage")
+        from .omega_campaign import bundle_selection
+        selected=bundle_selection(rows,args.bundle)
     if args.action=="run":
         if args.max_jobs is not None and args.max_jobs<1:raise ValueError("Positive max jobs required")
-        result=execute(root,rows,args.max_jobs,args.stage,args.allow_real,args.allow_download,args.approvals,args.retry,args.device,omega=args.suite=="omega")
+        result=execute(root,rows,args.max_jobs,args.stage,args.allow_real,args.allow_download,args.approvals,args.retry,args.device,omega=args.suite=="omega",selected=selected)
+    elif args.action=="evidence-plan":
+        if args.suite!="omega" or not args.selection:raise ValueError("Omega evidence-plan needs --selection reviewed requirements JSON")
+        from .omega_evidence import plan
+        result=plan(root,rows,read(args.selection))
     elif args.action=="replication-plan":
         from .ultra_campaign import replication_proposal
         result=replication_proposal(root,rows)
@@ -508,17 +523,21 @@ def main(args):
     elif args.action=="report":
         result=aggregate_results(root,rows,root/"reports",include_final=args.include_final_results)
     else:result=summarize(root,rows)
+    if args.suite=="omega":
+        from .omega_campaign import bundle_status
+        bundle_status(root,rows)
     print(json.dumps(result,indent=2))
     return int(args.action=="run" and result["counts"].get("failed",0)>0)
 
 def parser(p):
     p.add_argument("--ledger")
     p.add_argument("--suite",choices=["omega","ultra","focused","exhaustive","replication","followup"],default="ultra")
-    p.add_argument("--action",choices=["plan","run","status","report","propose","promote","replication-plan","replicate"],default="plan")
+    p.add_argument("--action",choices=["plan","run","status","report","propose","promote","replication-plan","replicate","evidence-plan"],default="plan")
     p.add_argument("--selection");p.add_argument("--followup-ledger");p.add_argument("--fidelity",choices=["intermediate","full"],default="full")
     p.add_argument("--include-final-results",action="store_true",help="Explicitly include already completed locked final evaluations in separate report file")
     p.add_argument("--static-only",action="store_true",help="Omit generated typed views; use a separate ledger")
     p.add_argument("--max-jobs",type=int);p.add_argument("--stage")
+    p.add_argument("--bundle",action="append",help="Omega runtime bundle ID; repeat to select multiple bundles with dependency closure")
     p.add_argument("--allow-real",action="store_true");p.add_argument("--allow-download",action="store_true")
     p.add_argument("--approvals",help="JSON with explicitly approved confirm/final job IDs")
     p.add_argument("--retry",action="store_true");p.add_argument("--device")

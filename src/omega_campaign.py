@@ -145,3 +145,38 @@ class Worker:
 def prepared(kind,cfg,compute):
     worker=_ACTIVE.get()
     return compute() if worker is None else worker.prepared(kind,cfg,compute)
+
+def dependency_closure(rows,ids):
+    by={r["id"]:r for r in rows}
+    done=set()
+    active=set()
+    def visit(i):
+        if i in done:return
+        if i not in by:raise ValueError("Unknown dependency "+i)
+        if i in active:raise ValueError("Dependency cycle "+i)
+        active.add(i)
+        r=by[i]
+        for d in r.get("deps",[]):visit(d)
+        if r.get("canonical_job"):visit(r["canonical_job"])
+        active.remove(i)
+        done.add(i)
+    for i in ids:visit(i)
+    return done
+
+def bundle_selection(rows,bundle_ids):
+    groups={b["id"]:b["jobs"] for b in compile_bundles(rows)}
+    if not set(bundle_ids)<=set(groups):raise ValueError("Unknown runtime bundle ID")
+    ids={i for b in bundle_ids for i in groups[b]}
+    ids.update(r["id"] for r in rows if r["stage"]=="preflight")
+    return dependency_closure(rows,ids)
+
+def bundle_status(root,rows):
+    from collections import Counter
+    from .master_campaign import state
+    by={r["id"]:r for r in rows}
+    results=[]
+    for b in compile_bundles(rows):
+        counts=Counter(state(root,by[i])["status"] for i in b["jobs"])
+        results.append({**b,"counts":dict(counts)})
+    atomic_json(root/"omega_bundle_status.json",{"bundles":results,
+        "note":"Completion and failures are tracked per original scientific row, never inferred from bundle membership."})

@@ -65,3 +65,23 @@ class OmegaTests(unittest.TestCase):
             b=extractor.eval(spec,np.ones(2),cache)
             np.testing.assert_array_equal(b.value,[1.,2.])
             self.assertEqual(f.call_count,1)
+
+    def test_dependency_closure(self):
+        from src.omega_campaign import dependency_closure
+        rows=[{"id":"a","deps":[]},{"id":"b","deps":["a"]},
+              {"id":"c","deps":[],"canonical_job":"b"}]
+        self.assertEqual(dependency_closure(rows,["c"]),{"a","b","c"})
+        with self.assertRaises(ValueError):dependency_closure(rows,["missing"])
+
+    def test_evidence_planning_shared_dependency(self):
+        from src.omega_evidence import solve
+        rows=[{"id":i,"command":"train","gate":"none","deps":d} for i,d in
+              [("a",[]),("b",["a"]),("c",[])]]
+        req=[{"id":"r"+str(i),"hypothesis":"H%02d"%i,"alternatives":[["b"],["c"]]} for i in range(1,17)]
+        spec={"requirements":req,"mandatory":["a"],"costs":{"a":1,"b":1,"c":3},"review_note":"Test fixture only"}
+        r=solve(rows,spec)
+        self.assertEqual(r["selected_ids"],["a","b"])
+        self.assertEqual(r["additional_cost"],2)
+        self.assertTrue(r["optimal_within_reviewed_spec"])
+        with self.assertRaises(ValueError):solve(rows,{**spec,"requirements":req[:-1]})
+        with self.assertRaises(ValueError):solve(rows,spec,unavailable={"a"})
